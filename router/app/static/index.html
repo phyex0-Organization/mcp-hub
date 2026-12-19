@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCP Hub — Router & Admin</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --muted:#94a3b8; --text:#f8fafc; --accent:#38bdf8; --danger:#ef4444; --ok:#22c55e; --border:#334155; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; }
+    .container { max-width: 1100px; margin: 0 auto; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 18px; }
+    h1, h2, h3 { margin-top: 0; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; }
+    input, select { background: #0f172a; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+    button { background: var(--accent); color: #0f172a; border: 0; border-radius: 6px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
+    button.danger { background: var(--danger); color: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+    pre { background: #020617; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 13px; color: #bae6fd; }
+    .hidden { display: none; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab { background: var(--card); color: var(--muted); border: 1px solid var(--border); }
+    .tab.active { background: var(--accent); color: #0f172a; }
+    .badge { padding: 2px 8px; border-radius: 999px; font-size: 12px; background: #334155; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>MCP Hub — Router & Control Plane</h1>
+
+  <div id="loginBox" class="card">
+    <h2>Giriş</h2>
+    <div class="row">
+      <input id="loginUser" placeholder="Kullanıcı adı (admin)" value="admin" />
+      <input id="loginPass" type="password" placeholder="Şifre" />
+      <button onclick="login()">Giriş Yap</button>
+    </div>
+    <p id="loginErr" style="color:var(--danger)"></p>
+  </div>
+
+  <div id="appBox" class="hidden">
+    <div class="row" style="justify-content: space-between; margin-bottom: 14px;">
+      <div>Giriş yapan: <strong id="meName"></strong> <span class="badge" id="meRole"></span></div>
+      <button class="danger" onclick="logout()">Çıkış</button>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="showTab('tokens', this)">MCP Token & Bağlantı</button>
+      <button class="tab" onclick="showTab('llm', this)">LLM Env Ayarları</button>
+      <button class="tab adminOnly" onclick="showTab('users', this)">Kullanıcılar & Ekipler</button>
+      <button class="tab" onclick="showTab('audit', this)">Audit Loglar</button>
+    </div>
+
+    <!-- TOKENS -->
+    <div id="tab-tokens" class="card">
+      <h3>Agent (Claude Code) MCP Token Üret</h3>
+      <div class="row">
+        <input id="tokName" placeholder="Token adı (ör. macbook-claude)" />
+        <input id="tokTenant" placeholder="Ekip ID (ör. ekip-odeme)" />
+        <input id="tokProfile" value="backend-dev" placeholder="Profil" />
+        <button onclick="createToken()">Token Üret</button>
+      </div>
+      <div id="newTokenBox" class="hidden" style="margin-top:12px;">
+        <strong>Hazır Claude Code Bağlantı Komutu (Token yalnızca 1 kez gösterilir):</strong>
+        <pre id="newTokenCmd"></pre>
+      </div>
+      <table style="margin-top:14px;">
+        <thead><tr><th>Ad</th><th>Prefix</th><th>Ekip</th><th>Profil</th><th>Durum</th><th></th></tr></thead>
+        <tbody id="tokensBody"></tbody>
+      </table>
+    </div>
+
+    <!-- LLM ENV -->
+    <div id="tab-llm" class="card hidden">
+      <h3>Kişisel LLM Ortam Ayarları</h3>
+      <div class="row">
+        <input id="llmBaseUrl" placeholder="Base URL (http://llm.ic-ag/v1)" />
+        <input id="llmModel" placeholder="Model (glm-5.3-flash)" />
+        <input id="llmKey" type="password" placeholder="API Key (opsiyonel)" />
+        <button onclick="saveLlmEnv()">Kaydet</button>
+      </div>
+      <h4 style="margin-top:14px;">Terminal Export Çıktısı</h4>
+      <pre id="llmExportPre"></pre>
+    </div>
+
+    <!-- USERS & TENANTS -->
+    <div id="tab-users" class="card hidden">
+      <h3>Ekip (Tenant) Ekle</h3>
+      <div class="row" style="margin-bottom:16px;">
+        <input id="tenId" placeholder="ekip-id (ör. ekip-kredi)" />
+        <input id="tenName" placeholder="Ekip Adı" />
+        <input id="tenGitTok" type="password" placeholder="Git Servis Token" />
+        <input id="tenNexusTok" type="password" placeholder="Nexus Servis Token" />
+        <button onclick="createTenant()">Ekip Kaydet</button>
+      </div>
+      <h3>Kullanıcı Ekle</h3>
+      <div class="row">
+        <input id="uName" placeholder="Kullanıcı adı" />
+        <input id="uPass" type="password" placeholder="Şifre" />
+        <select id="uRole"><option value="developer">developer</option><option value="admin">admin</option></select>
+        <input id="uTenant" placeholder="Ekip ID (ör. ekip-odeme)" />
+        <button onclick="createUser()">Kullanıcı Ekle</button>
+      </div>
+      <table style="margin-top:14px;">
+        <thead><tr><th>Kullanıcı</th><th>Rol</th><th>Ekip</th><th>Aktif</th><th></th></tr></thead>
+        <tbody id="usersBody"></tbody>
+      </table>
+    </div>
+
+    <!-- AUDIT -->
+    <div id="tab-audit" class="card hidden">
+      <h3>Son Audit Kayıtları</h3>
+      <button onclick="loadAudit()" style="margin-bottom:10px;">Yenile</button>
+      <table>
+        <thead><tr><th>Zaman</th><th>Kullanıcı</th><th>Ekip</th><th>Tool</th><th>Süre (ms)</th><th>Karakter</th><th>Durum</th></tr></thead>
+        <tbody id="auditBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<script>
+let jwt = localStorage.getItem('mcp_hub_jwt') || '';
+let me = null;
+
+async function api(path, opts = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(opts.headers || {}) };
+  if (jwt) headers['Authorization'] = 'Bearer ' + jwt;
+  const r = await fetch(path, { ...opts, headers });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+async function login() {
+  try {
+    const res = await api('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username: loginUser.value, password: loginPass.value })
+    });
+    jwt = res.access_token;
+    localStorage.setItem('mcp_hub_jwt', jwt);
+    await initApp();
+  } catch (e) { loginErr.textContent = e.message; }
+}
+
+function logout() {
+  localStorage.removeItem('mcp_hub_jwt');
+  jwt = '';
+  location.reload();
+}
+
+function showTab(name, btn) {
+  document.querySelectorAll('[id^="tab-"]').forEach(el => el.classList.add('hidden'));
+  document.getElementById('tab-' + name).classList.remove('hidden');
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+async function initApp() {
+  if (!jwt) return;
+  try {
+    me = await api('/api/auth/me');
+    loginBox.classList.add('hidden');
+    appBox.classList.remove('hidden');
+    meName.textContent = me.username;
+    meRole.textContent = me.role;
+    if (me.role !== 'admin') document.querySelectorAll('.adminOnly').forEach(e => e.classList.add('hidden'));
+    await Promise.all([loadTokens(), loadLlmSetup(), loadAudit(), me.role === 'admin' ? loadUsers() : Promise.resolve()]);
+  } catch { logout(); }
+}
+
+async function loadTokens() {
+  const rows = await api('/api/tokens');
+  tokensBody.innerHTML = rows.map(t => `
+    <tr>
+      <td>${t.name}</td><td><code>${t.token_prefix}...</code></td><td>${t.tenant_id}</td><td>${t.profile_name}</td>
+      <td>${t.revoked_at ? 'İptal' : 'Aktif'}</td>
+      <td>${t.revoked_at ? '' : `<button class="danger" onclick="revokeToken('${t.id}')">Revoke</button>`}</td>
+    </tr>`).join('');
+}
+
+async function createToken() {
+  const res = await api('/api/tokens', {
+    method: 'POST',
+    body: JSON.stringify({ name: tokName.value || 'claude-cli', tenant_id: tokTenant.value || null, profile_name: tokProfile.value || 'backend-dev' })
+  });
+  newTokenBox.classList.remove('hidden');
+  newTokenCmd.textContent = res.claude_mcp_command;
+  await loadTokens();
+}
+
+async function revokeToken(id) {
+  await api(`/api/tokens/${id}/revoke`, { method: 'POST' });
+  await loadTokens();
+}
+
+async function loadLlmSetup() {
+  const res = await api('/api/auth/me/claude-setup');
+  llmBaseUrl.value = (me.llm_env && me.llm_env.base_url) || '';
+  llmModel.value = (me.llm_env && me.llm_env.model) || '';
+  llmExportPre.textContent = res.shell_snippet || '# Henüz LLM env tanımlanmadı';
+}
+
+async function saveLlmEnv() {
+  await api(`/api/users/${me.username}/llm-env`, {
+    method: 'PUT',
+    body: JSON.stringify({ base_url: llmBaseUrl.value || null, model: llmModel.value || null, api_key: llmKey.value || null })
+  });
+  llmKey.value = '';
+  me = await api('/api/auth/me');
+  await loadLlmSetup();
+}
+
+async function createTenant() {
+  await api('/api/tenants', {
+    method: 'POST',
+    body: JSON.stringify({ id: tenId.value, display_name: tenName.value || tenId.value, git_token: tenGitTok.value || null, nexus_token: tenNexusTok.value || null })
+  });
+  alert('Ekip kaydedildi');
+}
+
+async function loadUsers() {
+  const rows = await api('/api/users');
+  usersBody.innerHTML = rows.map(u => `
+    <tr>
+      <td>${u.username}</td><td>${u.role}</td><td>${u.tenant_id || '-'}</td><td>${u.is_active ? 'Evet' : 'Hayır'}</td>
+      <td>${u.is_active && u.username !== me.username ? `<button class="danger" onclick="delUser('${u.username}')">Pasifleştir</button>` : ''}</td>
+    </tr>`).join('');
+}
+
+async function createUser() {
+  await api('/api/users', {
+    method: 'POST',
+    body: JSON.stringify({ username: uName.value, password: uPass.value, role: uRole.value, tenant_id: uTenant.value || null })
+  });
+  await loadUsers();
+}
+
+async function delUser(name) {
+  await api(`/api/users/${name}`, { method: 'DELETE' });
+  await loadUsers();
+}
+
+async function loadAudit() {
+  const rows = await api('/api/audit?limit=30');
+  auditBody.innerHTML = rows.map(a => `
+    <tr>
+      <td>${new Date(a.created_at).toLocaleString()}</td><td>${a.username || '-'}</td><td>${a.tenant_id || '-'}</td>
+      <td><code>${a.tool_name}</code></td><td>${a.duration_ms}</td><td>${a.response_chars}</td><td>${a.status}</td>
+    </tr>`).join('');
+}
+
+initApp();
+</script>
+</body>
+</html>

@@ -1,14 +1,13 @@
 services:
-  postgres:
-    image: postgres:16-alpine
+  mongodb:
+    image: mongo:7
     environment:
-      POSTGRES_DB: mcp_hub
-      POSTGRES_USER: mcp_hub
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme}
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-mcp_hub}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-changeme}
     volumes:
-      - pg_data:/var/lib/postgresql/data
+      - mongo_data:/data/db
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U mcp_hub"]
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -18,13 +17,16 @@ services:
     ports:
       - "8080:8080"
     environment:
-      DATABASE_URL: postgresql://mcp_hub:${POSTGRES_PASSWORD:-changeme}@postgres:5432/mcp_hub
+      MONGO_URI: mongodb://${MONGO_USER:-mcp_hub}:${MONGO_PASSWORD:-changeme}@mongodb:27017/mcp_hub?authSource=admin
+      MONGO_DB: mcp_hub
       BOOTSTRAP_CONFIG: /app/config/bootstrap.yaml
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-admin123}
+      MASTER_ENCRYPTION_KEY: ${MASTER_ENCRYPTION_KEY}
+      JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-change-me}
     volumes:
       - ./bootstrap.example.yaml:/app/config/bootstrap.yaml:ro
     depends_on:
-      postgres:
+      mongodb:
         condition: service_healthy
 
   mcp-code:
@@ -45,15 +47,16 @@ services:
   indexer-worker:
     build: ../indexer-worker
     environment:
-      DATABASE_URL: postgresql://mcp_hub:${POSTGRES_PASSWORD:-changeme}@postgres:5432/mcp_hub
+      MONGO_URI: mongodb://${MONGO_USER:-mcp_hub}:${MONGO_PASSWORD:-changeme}@mongodb:27017/mcp_hub?authSource=admin
+      MONGO_DB: mcp_hub
       TENANTS_ROOT: /data/tenants
       HF_HUB_OFFLINE: "1"
     volumes:
       - tenants_data:/data/tenants
     depends_on:
-      postgres:
+      mongodb:
         condition: service_healthy
 
 volumes:
-  pg_data:
+  mongo_data:
   tenants_data:
