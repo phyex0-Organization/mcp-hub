@@ -1,5 +1,5 @@
 # Örnek başlangıç konfigürasyonu (Bootstrap)
-# Uygulama ilk açılışta buradaki ayarları PostgreSQL'e seed eder;
+# Uygulama ilk açılışta buradaki ayarları MongoDB 8'e seed eder;
 # sonrasında Admin UI üzerinden canlı olarak güncellenebilir.
 
 admin:

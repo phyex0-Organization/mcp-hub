@@ -89,7 +89,7 @@ docker compose -f deploy/docker-compose.example.yaml build
 
 # 2. Tek tar arşivine kaydet (veya iç Harbor/Nexus registry'ye pushla):
 docker save -o mcp-hub-images.tar \
-  mcp-hub-mcp-router mcp-hub-mcp-code mcp-hub-mcp-docs mcp-hub-indexer-worker postgres:16-alpine
+  mcp-hub-mcp-router mcp-hub-mcp-code mcp-hub-mcp-docs mcp-hub-indexer-worker mongo:8
 
 # 3. Kapalı ağdaki sunucuda yükle ve başlat:
 docker load -i mcp-hub-images.tar

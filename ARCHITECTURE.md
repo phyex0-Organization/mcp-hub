@@ -17,7 +17,7 @@ Sistem **4 ana Docker servisi** ve **MongoDB 8** üzerine kurulur (`mcp-router` 
 ```mermaid
 flowchart TB
     Dev["Claude Code (glm-5.3-flash)"] -->|Streamable HTTP + Bearer Token| Router["mcp-router (Gateway + Admin UI)"]
-    Router -->|Session + RBAC + Audit| PG[("PostgreSQL")]
+    Router -->|Session + RBAC + Audit| Mongo[("MongoDB 8")]
     Router -->|Tenant & Tool Allowlist| CodeMCP["mcp-code (Graphify + JAR/NPM)"]
     Router -->|Tenant & Tool Allowlist| DocsMCP["mcp-docs (AKD + Tech Docs FTS5)"]
 
@@ -46,7 +46,7 @@ flowchart TB
 - **Session State (`Mcp-Session-Id`):**
   - Aktif proje / bağımlılık versiyonları (working set) oturum boyunca hatırlanır.
   - Aynı oturumda tekrarlanan büyük sınıf/doküman okumaları tespit edilip kısa özet/referans ile context korunur.
-- **Audit Log (PostgreSQL `JSONB`):** Kim, hangi ekiple, ne zaman, hangi tool'u, hangi parametrelerle çağırdı, kaç ms sürdü ve kaç karakter döndü kayıt altına alınır.
+- **Audit Log (MongoDB 8):** Kim, hangi ekiple, ne zaman, hangi tool'u, hangi parametrelerle çağırdı, kaç ms sürdü ve kaç karakter döndü kayıt altına alınır.
 
 ### 3.2. `mcp-code` (Kod Grafı & Bağımlılık API İndeksi)
 - **Kaynak Kodlar (Git):** Bitbucket, GitLab veya GitHub'dan çekilen repolar **Graphify** (Tree-sitter, Pass 1 — **0 token / AI'sız**) ile taranıp `graph.json` üretilir.
@@ -80,7 +80,7 @@ flowchart TB
 
 - **Servis Kullanıcısı Modeli:** Her ekibin Git, Nexus ve File Server için salt-okunur 1 servis hesabı tanımlanır. Bireysel geliştirici şifreleri sunucuda tutulmaz.
 - **Fiziksel İzolasyon (`/data/tenants/<team_id>/`):** Her ekibin indekslenmiş repoları, JAR indeksleri ve doküman veritabanı kendi klasöründe tutulur. X ekibi kendi kaynaklarına eklemediği hiçbir repo, JAR veya AKD'yi göremez.
-- **Config + UI Uyumu:** İlk kurulum `bootstrap.yaml` ile yapılır; ardından PostgreSQL tek gerçek kaynak olur ve tüm ayarlar Admin UI üzerinden canlı yönetilir.
+- **Config + UI Uyumu:** İlk kurulum `bootstrap.yaml` ile yapılır; ardından MongoDB 8 tek gerçek kaynak olur ve tüm ayarlar Admin UI üzerinden canlı yönetilir.
 
 ---
 
@@ -89,14 +89,14 @@ flowchart TB
 1. **Tek Parça Taşıma:** Tüm bağımlılıklar dışarıda `--platform linux/amd64` ile image'a gömülüp `docker save` / iç Harbor-Nexus registry üzerinden içeri alınır.
 2. **Modelleri Image'a Gömme:** `docling` kullanılacaksa ML modelleri build aşamasında indirilip `HF_HUB_OFFLINE=1` verilir (veya sıfır-model `markitdown`/`pymupdf` tercih edilir).
 3. **`javap` İçin JDK:** `mcp-code` ve `indexer-worker` image'ları JRE değil **JDK** tabanlı olmalıdır (`eclipse-temurin:21-jdk`). Offline decompiler (`vineflower.jar` / `cfr.jar`) build sırasında `/opt/tools/` altına konur.
-4. **Stateless Image / Persistent Volume:** Kod ve araçlar image'da; repolar, JAR'lar, graflar ve SQLite/Postgres verisi Docker Volume'de durur.
+4. **Stateless Image / Persistent Volume:** Kod ve araçlar image'da; repolar, JAR'lar, graflar, SQLite ve MongoDB 8 verisi Docker Volume'de durur.
 
 ---
 
 ## 6. Uygulama Yol Haritası
 
 - **Faz 1 (MVP):**
-  - `mcp-router`: FastAPI + FastMCP + PostgreSQL (Default Admin, Ekip/Kullanıcı CRUD, Bearer Token üretimi/iptali, Audit log, `bootstrap.yaml` loader).
+  - `mcp-router`: Spring Boot 4.x.x + MongoDB 8 (Default Admin, Ekip/Kullanıcı CRUD, LLM Env, Bearer Token üretimi/iptali, Audit log, `bootstrap.yaml` loader).
   - `mcp-docs`: Word/PDF/MD → Markdown + SQLite FTS5 (`search_docs`, `get_doc_section`).
   - `mcp-code`: 1 Git reposu + `javap`/Graphify ile temel sembol/graf sorgulama.
   - Docker Compose ile yerel/sunucu testi ve `glm-5.3-flash` üzerinde token/sn ölçümü.
