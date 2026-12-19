@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.bootstrap import run_bootstrap
 from app.db import close_db, ensure_indexes
-from app.routers import admin, auth, mcp_gateway
+from app.routers import admin, auth, mcp_gateway, sources
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -24,6 +24,7 @@ app = FastAPI(title="MCP Hub Router", version="0.1.0", lifespan=lifespan)
 
 app.include_router(auth.router)
 app.include_router(admin.router)
+app.include_router(sources.router)
 app.include_router(mcp_gateway.router)
 
 if STATIC_DIR.exists():

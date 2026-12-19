@@ -47,6 +47,7 @@
 
     <div class="tabs">
       <button class="tab active" onclick="showTab('tokens', this)">MCP Token & Bağlantı</button>
+      <button class="tab" onclick="showTab('sources', this)">Repolar & Dokümanlar</button>
       <button class="tab" onclick="showTab('llm', this)">LLM Env Ayarları</button>
       <button class="tab adminOnly" onclick="showTab('users', this)">Kullanıcılar & Ekipler</button>
       <button class="tab" onclick="showTab('audit', this)">Audit Loglar</button>
@@ -69,6 +70,35 @@
         <thead><tr><th>Ad</th><th>Prefix</th><th>Ekip</th><th>Profil</th><th>Durum</th><th></th></tr></thead>
         <tbody id="tokensBody"></tbody>
       </table>
+    </div>
+
+    <!-- SOURCES (GIT DISCOVERY & DOC UPLOAD) -->
+    <div id="tab-sources" class="card hidden">
+      <h3>Git Repolarını Keşfet & Seç</h3>
+      <div class="row">
+        <input id="srcTenant" placeholder="Ekip ID (ör. ekip-odeme)" />
+        <select id="srcProvider">
+          <option value="github">GitHub</option>
+          <option value="gitlab">GitLab</option>
+          <option value="bitbucket">Bitbucket</option>
+        </select>
+        <input id="srcApiBase" value="https://api.github.com" placeholder="API Base URL" />
+        <input id="srcOrg" placeholder="Org / Proje (opsiyonel)" />
+        <button onclick="discoverRepos()">Repoları Listele</button>
+        <button onclick="syncTenant()">Ekibi İndeksle</button>
+      </div>
+      <div id="repoListBox" style="margin-top:10px;"></div>
+      <button id="saveReposBtn" class="hidden" style="margin-top:8px;" onclick="saveSelectedRepos()">Seçili Repoları Kaydet</button>
+
+      <hr style="border-color:var(--border); margin:18px 0;" />
+      <h3>Doküman Yükle (PDF / Word / MD → mcp-hub/&lt;ekip&gt;/&lt;user&gt;/documents)</h3>
+      <div class="row">
+        <input id="docTenant" placeholder="Ekip ID (boşsa kendi ekibin)" />
+        <input id="docTag" placeholder="Tech Tag (opsiyonel: spring-boot:3.4)" />
+        <input id="docFile" type="file" accept=".pdf,.docx,.md,.markdown,.txt" />
+        <button onclick="uploadDoc()">Yükle & İndeksle</button>
+      </div>
+      <p id="uploadMsg" style="color:var(--ok)"></p>
     </div>
 
     <!-- LLM ENV -->
@@ -140,7 +170,46 @@ async function login() {
     });
     jwt = res.access_token;
     localStorage.setItem('mcp_hub_jwt', jwt);
-    await initApp();
+    await let discoveredRepos = [];
+async function discoverRepos() {
+  const tid = srcTenant.value || me.tenant_id;
+  discoveredRepos = await api(`/api/tenants/${tid}/discover-repos`, {
+    method: 'POST',
+    body: JSON.stringify({ provider: srcProvider.value, api_base: srcApiBase.value, org_or_project: srcOrg.value || null })
+  });
+  repoListBox.innerHTML = discoveredRepos.map((r, i) => `
+    <label style="display:block; margin:4px 0;">
+      <input type="checkbox" class="repoChk" value="${i}" /> ${r.name} <small style="color:var(--muted)">(${r.url})</small>
+    </label>`).join('');
+  if (discoveredRepos.length) saveReposBtn.classList.remove('hidden');
+}
+
+async function saveSelectedRepos() {
+  const tid = srcTenant.value || me.tenant_id;
+  const selected = [...document.querySelectorAll('.repoChk:checked')].map(c => discoveredRepos[Number(c.value)]);
+  await api(`/api/tenants/${tid}/select-repos`, { method: 'POST', body: JSON.stringify({ repos: selected }) });
+  alert(`${selected.length} repo kaydedildi. Şimdi 'Ekibi İndeksle' butonuna basabilirsiniz.`);
+}
+
+async function syncTenant() {
+  const tid = srcTenant.value || me.tenant_id;
+  const res = await api(`/api/tenants/${tid}/sync`, { method: 'POST' });
+  alert('İndeksleme tamamlandı: ' + JSON.stringify(res));
+}
+
+async function uploadDoc() {
+  const f = docFile.files[0];
+  if (!f) return;
+  const fd = new FormData();
+  fd.append('file', f);
+  if (docTenant.value) fd.append('tenant_id', docTenant.value);
+  if (docTag.value) fd.append('tech_tag', docTag.value);
+  const r = await fetch('/api/docs/upload', { method: 'POST', headers: { 'Authorization': 'Bearer ' + jwt }, body: fd });
+  const res = await r.json();
+  uploadMsg.textContent = `Kaydedildi: ${res.path} (İndekslendi: ${res.indexed})`;
+}
+
+initApp();
   } catch (e) { loginErr.textContent = e.message; }
 }
 
@@ -249,6 +318,45 @@ async function loadAudit() {
       <td>${new Date(a.created_at).toLocaleString()}</td><td>${a.username || '-'}</td><td>${a.tenant_id || '-'}</td>
       <td><code>${a.tool_name}</code></td><td>${a.duration_ms}</td><td>${a.response_chars}</td><td>${a.status}</td>
     </tr>`).join('');
+}
+
+let discoveredRepos = [];
+async function discoverRepos() {
+  const tid = srcTenant.value || me.tenant_id;
+  discoveredRepos = await api(`/api/tenants/${tid}/discover-repos`, {
+    method: 'POST',
+    body: JSON.stringify({ provider: srcProvider.value, api_base: srcApiBase.value, org_or_project: srcOrg.value || null })
+  });
+  repoListBox.innerHTML = discoveredRepos.map((r, i) => `
+    <label style="display:block; margin:4px 0;">
+      <input type="checkbox" class="repoChk" value="${i}" /> ${r.name} <small style="color:var(--muted)">(${r.url})</small>
+    </label>`).join('');
+  if (discoveredRepos.length) saveReposBtn.classList.remove('hidden');
+}
+
+async function saveSelectedRepos() {
+  const tid = srcTenant.value || me.tenant_id;
+  const selected = [...document.querySelectorAll('.repoChk:checked')].map(c => discoveredRepos[Number(c.value)]);
+  await api(`/api/tenants/${tid}/select-repos`, { method: 'POST', body: JSON.stringify({ repos: selected }) });
+  alert(`${selected.length} repo kaydedildi. Şimdi 'Ekibi İndeksle' butonuna basabilirsiniz.`);
+}
+
+async function syncTenant() {
+  const tid = srcTenant.value || me.tenant_id;
+  const res = await api(`/api/tenants/${tid}/sync`, { method: 'POST' });
+  alert('İndeksleme tamamlandı: ' + JSON.stringify(res));
+}
+
+async function uploadDoc() {
+  const f = docFile.files[0];
+  if (!f) return;
+  const fd = new FormData();
+  fd.append('file', f);
+  if (docTenant.value) fd.append('tenant_id', docTenant.value);
+  if (docTag.value) fd.append('tech_tag', docTag.value);
+  const r = await fetch('/api/docs/upload', { method: 'POST', headers: { 'Authorization': 'Bearer ' + jwt }, body: fd });
+  const res = await r.json();
+  uploadMsg.textContent = `Kaydedildi: ${res.path} (İndekslendi: ${res.indexed})`;
 }
 
 initApp();

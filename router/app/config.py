@@ -13,6 +13,8 @@ class Settings(BaseSettings):
     jwt_secret: str = "dev-jwt-secret-change-me"
     jwt_expire_hours: int = 24
     mcp_public_url: str = "http://localhost:8080/mcp"
+    fileserver_root: str = "/data/fileserver"
+    indexer_worker_url: str = "http://indexer-worker:8003"
 
 
 settings = Settings()

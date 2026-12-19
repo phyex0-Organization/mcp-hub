@@ -23,8 +23,11 @@ services:
       BOOTSTRAP_ADMIN_PASSWORD: ${BOOTSTRAP_ADMIN_PASSWORD:-admin123}
       MASTER_ENCRYPTION_KEY: ${MASTER_ENCRYPTION_KEY}
       JWT_SECRET: ${JWT_SECRET:-dev-jwt-secret-change-me}
+      FILESERVER_ROOT: /data/fileserver
+      INDEXER_WORKER_URL: http://indexer-worker:8003
     volumes:
       - ./bootstrap.example.yaml:/app/config/bootstrap.yaml:ro
+      - fileserver_data:/data/fileserver
     depends_on:
       mongodb:
         condition: service_healthy
@@ -50,9 +53,11 @@ services:
       MONGO_URI: mongodb://${MONGO_USER:-mcp_hub}:${MONGO_PASSWORD:-changeme}@mongodb:27017/mcp_hub?authSource=admin
       MONGO_DB: mcp_hub
       TENANTS_ROOT: /data/tenants
+      FILESERVER_ROOT: /data/fileserver
       HF_HUB_OFFLINE: "1"
     volumes:
       - tenants_data:/data/tenants
+      - fileserver_data:/data/fileserver
     depends_on:
       mongodb:
         condition: service_healthy
@@ -60,3 +65,4 @@ services:
 volumes:
   mongo_data:
   tenants_data:
+  fileserver_data:
