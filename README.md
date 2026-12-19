@@ -19,7 +19,7 @@ mcp-hub/
 │   └── AGENT_RULES.md.template   # Tüm AI araçları (AGENTS.md, CLAUDE.md, .cursorrules vb.) için kural şablonu
 ├── router/                       # MCP Router (Streamable HTTP) + Admin UI + Auth/Token + Audit
 ├── mcp-code/                     # Kod & Bağımlılık Grafı MCP (Graphify + JAR/NPM API indeksi)
-├── mcp-docs/                     # Doküman & Teknoloji Docs MCP (AKD + versiyonlu docs FTS5)
+├── mcp-docs/                     # Doküman & Teknoloji Docs MCP (Word/PDF/MD + versiyonlu docs FTS5)
 └── indexer-worker/               # Arka plan ingestion/sync işçisi (Git, Nexus/JFrog, File Server)
 ```
 

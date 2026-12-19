@@ -14,7 +14,7 @@
   "nexus_cred_enc": "<fernet_encrypted>",
   "git_sources": [{ "provider": "bitbucket", "url": "...", "branch": "main" }],
   "package_registries": [{ "type": "maven", "provider": "nexus", "url": "...", "include_groups": ["com.sirket.odeme"] }],
-  "doc_sources": [{ "type": "fileserver", "path": "/mnt/akd/ekip-odeme" }],
+  "doc_sources": [{ "type": "fileserver", "path": "/mnt/docs/ekip-odeme" }],
   "created_at": "ISODate",
   "updated_at": "ISODate"
 }

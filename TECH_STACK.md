@@ -44,7 +44,7 @@ Bu doküman, kapalı ağda (air-gapped) çalışacak **MCP Hub** platformunun t�
   - `/data/tenants/<team_id>/code/` altındaki `graph.json` ve kütüphane indekslerini **read-only** sorgulama
   - `search_symbol`, `get_symbol_api`, `query_code_graph`, `find_usages`
 
-### 2.3. `mcp-docs` (AKD & Teknoloji Dokümanları MCP)
+### 2.3. `mcp-docs` (Analiz & Teknoloji Dokümanları MCP)
 - **Base Image:** `python:3.12-slim`
 - **Python Paketleri:**
   - `fastmcp`, `pydantic`

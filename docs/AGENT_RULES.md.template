@@ -5,7 +5,7 @@ Bu şablonu projenizin kullandığı araca göre `AGENTS.md`, `CLAUDE.md`, `.cur
 ## 1. Keşif ve Okuma Disiplini
 - **Dosyaları asla baştan sona okuma.** Önce `mcp-code` (`search_symbol`, `query_code_graph`) veya arama aracıyla hedef dosya ve satır numarasını bul; ardından yalnızca ilgili satır aralığını oku.
 - **JAR / Bağımlılık incelemek için asla `unzip`, `jar tf` veya lokal cache taraması yapma.** Doğrudan `get_symbol_api` aracını kullan.
-- **AKD ve iş kuralları için** önce `search_docs` ile ilgili başlığı bul, ardından yalnızca o bölümü `get_doc_section` ile oku.
+- **Teknik analiz dokümanları ve iş kuralları için** önce `search_docs` ile ilgili başlığı bul, ardından yalnızca o bölümü `get_doc_section` ile oku.
 
 ## 2. Güncel Teknoloji / Framework Kullanımı
 - `pom.xml` / `build.gradle` / `package.json` içindeki versiyonlara göre çalış.

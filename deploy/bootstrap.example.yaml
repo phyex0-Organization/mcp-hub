@@ -27,7 +27,7 @@ backends:
 
 profiles:
   backend-dev:
-    description: "Kod, JAR API, AKD ve teknoloji dokümanları (varsayılan geliştirme profili)"
+    description: "Kod, JAR API, teknik analiz ve teknoloji dokümanları (varsayılan geliştirme profili)"
     tools:
       - search_symbol
       - get_symbol_api
@@ -56,7 +56,7 @@ tenants:
         credential_ref: TEAM_ODEME_NEXUS_TOKEN
     doc_sources:
       - type: fileserver
-        path: /mnt/akd/ekip-odeme
+        path: /mnt/docs/ekip-odeme
       - type: tech_docs
         tag: spring-boot:3.4
         path: /mnt/tech-docs/spring-boot-3.4

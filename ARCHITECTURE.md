@@ -19,7 +19,7 @@ flowchart TB
     Dev["MCP Uyumlu AI Aracı (IDE / CLI)"] -->|Streamable HTTP + Bearer Token| Router["mcp-router (Gateway + Admin UI)"]
     Router -->|Session + RBAC + Audit| Mongo[("MongoDB 8")]
     Router -->|Tenant & Tool Allowlist| CodeMCP["mcp-code (Graphify + JAR/NPM)"]
-    Router -->|Tenant & Tool Allowlist| DocsMCP["mcp-docs (AKD + Tech Docs FTS5)"]
+    Router -->|Tenant & Tool Allowlist| DocsMCP["mcp-docs (Docs + Tech Docs FTS5)"]
 
     Worker["indexer-worker (Cron / Webhook / Upload)"] -->|Yazar| Vol[("/data/tenants/<team_id>/")]
     Vol -->|Read-Only Mount| CodeMCP
@@ -60,14 +60,14 @@ flowchart TB
   - Graphify'ın çıkardığı `import` ifadeleri ile kütüphane indeksindeki FQCN'ler eşleştirilerek `file ──USES_SYMBOL──▶ lib#Class` bağlantısı kurulur. Bu sayede hem **Kod → JAR** hem **JAR → Etkilenen Tüm Repolar** sorgusu yapılır.
 - **Sunulan Tool'lar:** `search_symbol`, `get_symbol_api`, `query_code_graph`, `find_usages`.
 
-### 3.3. `mcp-docs` (AKD & Teknoloji Dokümanları)
+### 3.3. `mcp-docs` (Analiz, Mimari & Teknoloji Dokümanları)
 - **Dönüştürme (ETL):** Word (`.docx`), PDF ve `.md` dosyaları `indexer-worker` tarafından temiz Markdown'a çevrilir (`markitdown` + `pymupdf` / `python-docx` veya modeli image'a gömülmüş `docling`).
 - **İndeksleme:** Başlık hiyerarşisine göre bölünüp **SQLite FTS5 / BM25** ile indekslenir (GPU gerektirmez, milisaniyede yanıt verir). Opsiyonel olarak ileride lokal embedding (`bge-m3`) eklenebilir.
 - **Aşamalı Keşif (Progressive Disclosure):**
   - `search_docs(query)` sadece doküman başlıklarını, bölüm yolunu ve 2–3 satırlık snippet'i döner.
   - `get_doc_section(doc_id, section_id)` yalnızca seçilen alt başlığın metnini/tablosunu döner; 40 sayfalık Word/PDF context'e dökülmez.
 - **Versiyonlu Teknoloji Dokümanları:** Spring Boot, React vb. teknolojilerin `.md` / `llms.txt` dokümanları `tech:version` etiketiyle (`spring-boot:3.4`) indekslenir (`search_tech_docs`).
-- **Hafif İş Sözlüğü (`GLOSSARY`):** Ağır bir RDF/OWL ontolojisi yerine, AKD terimleri ile kod sınıf adlarını bağlayan hafif bir eşanlamlılar/kavram eşleştirme tablosu tutulur (ör. `"Tahsilat Emri"` ↔ `CollectionInstruction`).
+- **Hafif İş Sözlüğü (`GLOSSARY`):** Ağır bir RDF/OWL ontolojisi yerine, dokümanlardaki iş terimleri ile kod sınıf adlarını bağlayan hafif bir eşanlamlılar/kavram eşleştirme tablosu tutulur (ör. `"Tahsilat Emri"` ↔ `CollectionInstruction`).
 
 ### 3.4. `indexer-worker` (Offline Besleme Hattı)
 - Canlı MCP servislerinden bağımsız çalışır; indeksleme sırasında sorguları bloklamaz.
@@ -79,7 +79,7 @@ flowchart TB
 ## 4. Güvenlik ve Ekip İzolasyonu (Tenant Modeli)
 
 - **Servis Kullanıcısı Modeli:** Her ekibin Git, Nexus ve File Server için salt-okunur 1 servis hesabı tanımlanır. Bireysel geliştirici şifreleri sunucuda tutulmaz.
-- **Fiziksel İzolasyon (`/data/tenants/<team_id>/`):** Her ekibin indekslenmiş repoları, JAR indeksleri ve doküman veritabanı kendi klasöründe tutulur. X ekibi kendi kaynaklarına eklemediği hiçbir repo, JAR veya AKD'yi göremez.
+- **Fiziksel İzolasyon (`/data/tenants/<team_id>/`):** Her ekibin indekslenmiş repoları, JAR indeksleri ve doküman veritabanı kendi klasöründe tutulur. X ekibi kendi kaynaklarına eklemediği hiçbir repo, JAR veya dokümanı göremez.
 - **Config + UI Uyumu:** İlk kurulum `bootstrap.yaml` ile yapılır; ardından MongoDB 8 tek gerçek kaynak olur ve tüm ayarlar Admin UI üzerinden canlı yönetilir.
 
 ---

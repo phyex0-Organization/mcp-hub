@@ -18,7 +18,7 @@ app = FastAPI(title="MCP Docs Service", version="0.1.0")
 TOOLS = [
     {
         "name": "search_docs",
-        "description": "Search AKD, Word, PDF, and Markdown documents by keyword. Returns only titles, section paths, and short snippets.",
+        "description": "Search Word, PDF, and Markdown documents (specs, analysis, architecture docs) by keyword. Returns only titles, section paths, and short snippets.",
         "inputSchema": {
             "type": "object",
             "properties": {
