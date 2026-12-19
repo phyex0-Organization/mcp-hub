@@ -1,0 +1,62 @@
+# Örnek başlangıç konfigürasyonu (Bootstrap)
+# Uygulama ilk açılışta buradaki ayarları PostgreSQL'e seed eder;
+# sonrasında Admin UI üzerinden canlı olarak güncellenebilir.
+
+admin:
+  username: admin
+  # Gerçek ortamda .env üzerinden verilmelidir (BOOTSTRAP_ADMIN_PASSWORD)
+  password_env: BOOTSTRAP_ADMIN_PASSWORD
+
+backends:
+  - name: mcp-code
+    url: http://mcp-code:8001/mcp
+    enabled: true
+    exposed_tools:
+      - search_symbol
+      - get_symbol_api
+      - query_code_graph
+      - find_usages
+
+  - name: mcp-docs
+    url: http://mcp-docs:8002/mcp
+    enabled: true
+    exposed_tools:
+      - search_docs
+      - get_doc_section
+      - search_tech_docs
+
+profiles:
+  backend-dev:
+    description: "Kod, JAR API, AKD ve teknoloji dokümanları (varsayılan geliştirme profili)"
+    tools:
+      - search_symbol
+      - get_symbol_api
+      - query_code_graph
+      - find_usages
+      - search_docs
+      - get_doc_section
+      - search_tech_docs
+
+tenants:
+  - id: ekip-odeme
+    display_name: "Ödeme Sistemleri Ekibi"
+    isolation_mode: physical # physical | logical
+    git_sources:
+      - provider: bitbucket # bitbucket | github | gitlab
+        url: https://git.ic-ag/scm/odeme/odeme-api.git
+        branch: main
+        credential_ref: TEAM_ODEME_GIT_TOKEN
+    package_registries:
+      - type: maven # maven | npm
+        provider: nexus # nexus | jfrog
+        url: https://nexus.ic-ag/repository/maven-group/
+        include_groups:
+          - com.sirket.odeme
+          - org.springframework.boot
+        credential_ref: TEAM_ODEME_NEXUS_TOKEN
+    doc_sources:
+      - type: fileserver
+        path: /mnt/akd/ekip-odeme
+      - type: tech_docs
+        tag: spring-boot:3.4
+        path: /mnt/tech-docs/spring-boot-3.4

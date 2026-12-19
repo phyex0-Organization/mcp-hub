@@ -1,0 +1,16 @@
+# Proje Kuralları (Claude Code + Lokal Model İçin Token Optimizasyonu)
+
+Bu dosya `glm-5.3-flash` gibi lokal modellerde context şişmesini ve token/sn düşüşünü önlemek için şablon olarak kullanılır.
+
+## 1. Keşif ve Okuma Disiplini
+- **Dosyaları asla baştan sona okuma.** Önce `mcp-code` (`search_symbol`, `query_code_graph`) veya `rg -n` ile hedef dosya ve satır numarasını bul; ardından `Read` aracını yalnızca ilgili satır aralığı (`offset`, `limit`) ile çağır.
+- **JAR / Bağımlılık incelemek için asla `unzip`, `jar tf` veya `~/.m2` taraması yapma.** Doğrudan `get_symbol_api` aracını kullan.
+- **AKD ve iş kuralları için** önce `search_docs` ile ilgili başlığı bul, ardından yalnızca o bölümü `get_doc_section` ile oku.
+
+## 2. Güncel Teknoloji / Framework Kullanımı
+- `pom.xml` / `build.gradle` / `package.json` içindeki versiyonlara göre çalış.
+- Yeni veya değişmiş olabilecek framework API'leri için hafızandan tahmin yürütme; önce `search_tech_docs` ve `get_symbol_api` ile doğrula.
+
+## 3. Değişiklik ve Doğrulama Akışı
+- 3 veya daha fazla dosyayı etkileyen işlerde kod yazmaya başlamadan önce kısa (5–10 satır) bir plan çıkar ve hangi mevcut sınıfı kalıp olarak alacağını belirt.
+- Tam `mvn clean install` / tüm test paketini çalıştırma; yalnızca değiştirdiğin modülü/testi derle ve hata durumunda sadece ilgili hata satırlarını incele.
