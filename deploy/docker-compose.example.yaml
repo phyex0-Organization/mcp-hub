@@ -1,6 +1,6 @@
 services:
   mongodb:
-    image: mongo:7
+    image: mongo:8
     environment:
       MONGO_INITDB_ROOT_USERNAME: ${MONGO_USER:-mcp_hub}
       MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-changeme}

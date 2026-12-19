@@ -1,6 +1,6 @@
 # MongoDB Koleksiyon Tasarımı (Control Plane, LLM Env & Audit)
 
-`mcp-router` veritabanı olarak **MongoDB 7** (`motor` async driver + `Beanie` veya `PyMongo` / Pydantic v2) kullanır.
+`mcp-router` veritabanı olarak **MongoDB 8** (`motor` async driver + Pydantic v2) kullanır.
 
 ## Koleksiyonlar ve İndeksler
 
