@@ -15,7 +15,7 @@ Bu doküman, internet bağlantısı olmadan (offline) veya hibrit ortamlarda ça
 | **Doküman ETL (Worker)** | **Apache PDFBox + Apache POI** | Saf Java PDF/Word → Markdown dönüşümü (0 ML modeli, hafif image) |
 | **Kod / AST MCP (`mcp-code`)** | **Python + Graphify** (Reuse konteyner) | Hazır Tree-sitter + NetworkX `graph.json` motoru; Docker konteyneri olarak reuse edilir |
 | **Doküman MCP (`mcp-docs`)** | **Python + SQLite 3 FTS5 (`bm25()`)** (Reuse konteyner) | GPU gerektirmez, milisaniyede bölüm bazlı arama; Docker konteyneri olarak reuse edilir |
-| **Admin Web UI** | **React + Vite + TypeScript** *(veya Thymeleaf/HTMX)* | Multi-stage Docker build ile `mcp-router`'dan servis edilir |
+| **Admin Web UI** | **Embedded HTML + CSS + Vanilla JS (ES Modules)** | Sıfır Node/npm build maliyeti, sıfır CDN bağımlılığı; `resources/static/` altından doğrudan servis edilir |
 
 ---
 
@@ -23,6 +23,7 @@ Bu doküman, internet bağlantısı olmadan (offline) veya hibrit ortamlarda ça
 
 ### 2.1. `mcp-router` (Spring Boot 4.x.x — Gateway + Admin UI + Session + Audit)
 - **Base Image:** `eclipse-temurin:21-jre-jammy` (build: `maven:3.9-eclipse-temurin-21`)
+- **UI:** `src/main/resources/static/` altında embedded HTML/CSS/JS (dış CDN veya ayrı frontend build gerektirmez)
 - **Bağımlılıklar:**
   - `spring-boot-starter-web` (veya `webflux`), `spring-boot-starter-security`, `spring-boot-starter-data-mongodb`, `spring-boot-starter-validation`
   - `jackson-dataformat-yaml` (`bootstrap.yaml` yükleme)

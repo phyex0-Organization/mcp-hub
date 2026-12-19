@@ -40,7 +40,11 @@ flowchart TB
 
 ### 3.1. `mcp-router` (Gateway + Admin Control Plane)
 - **Tek Endpoint:** Geliştiriciler kullandıkları herhangi bir MCP destekli IDE/CLI aracına tek bir `Streamable HTTP` adresi bağlar.
-- **Default Admin & Kullanıcı Yönetimi:** İlk açılışta `bootstrap.yaml` / env üzerinden default `admin` oluşur. Admin UI üzerinden ekip (`tenant`), kullanıcı ve servis hesapları yönetilir.
+- **Default Admin & Kullanıcı Yaşam Döngüsü:**
+  1. İlk açılışta env/config üzerinden default `admin` hesabı MongoDB 8'e yazılır (`Argon2`/`BCrypt` hash).
+  2. Admin embedded Web UI'dan giriş yapıp **Ekip (`tenant`)** + Git/Nexus servis hesaplarını ve **Geliştirici (`developer`)** kullanıcılarını oluşturur.
+  3. Geliştirici kendi hesabıyla Web UI'a girip (admin sekmelerini görmeden) **MCP Bearer Token** üretir, doküman yükleyebilir, opsiyonel `llm_env` ayarını alır ve kendi audit kayıtlarını görür.
+  4. Geliştiricinin IDE/CLI aracı `POST /mcp` ucuna `Authorization: Bearer mcp_...` ile bağlanır; Router token'dan kullanıcıyı ve ekibini otomatik çözer.
 - **Agent MCP Token Üretimi:** Ekrandan kullanıcı/ekip bazlı Bearer token üretilir (`sha256` hash'i DB'de tutulur). Kullanıcıya herhangi bir MCP istemcisine yapıştırabileceği hazır JSON/CLI bağlantı ayarı verilir. Token istendiğinde tek tıkla iptal (`revoke`) edilebilir.
 - **Profil / Tool Allowlist:** Arka MCP'lerdeki tüm tool'lar değil, yalnızca aktif profile (örn. `backend-dev`) tanımlı sade 5–7 tool modele açılır.
 - **Session State (`Mcp-Session-Id`):**
