@@ -32,7 +32,7 @@ Bu doküman, kapalı ağda (air-gapped) çalışacak **MCP Hub** platformunun t�
   - `Mcp-Session-Id` takibi (aktif proje/working-set + tekrarlı okuma engelleme)
   - Profil bazlı tool allowlist (`backend-dev` vb.) ve harici/Dockerize MCP backend ekleme
   - MongoDB 8 `audit_logs` yazımı
-  - Admin UI + REST API (Default Admin, Ekip, Kullanıcı, LLM Env, Token üretme/iptal, Hazır `claude mcp add` çıktısı)
+  - Admin UI + REST API (Default Admin, Ekip, Kullanıcı, LLM Env, Token üretme/iptal, Hazır MCP bağlantı ayarı)
 
 ### 2.2. `mcp-code` (Kod & Bağımlılık Grafı MCP)
 - **Base Image:** `python:3.12-slim` + `openjdk-21-jdk-headless` *(Not: `javap` yalnızca JDK'da bulunur, JRE yetmez)*
@@ -71,13 +71,22 @@ Bu doküman, kapalı ağda (air-gapped) çalışacak **MCP Hub** platformunun t�
 
 ## 3. Geliştirici Makinesi (Client) Gereksinimleri
 
-- **Claude Code CLI** (Streamable HTTP MCP desteği ile):
-  ```bash
-  claude mcp add --transport http team-brain http://mcp-router.ic-ag/mcp \
-    --header "Authorization: Bearer mcp_..."
+- **MCP Uyumlu Herhangi Bir IDE veya CLI Aracı** (Streamable HTTP MCP desteği ile):
+  ```json
+  {
+    "mcpServers": {
+      "mcp-hub": {
+        "type": "http",
+        "url": "http://mcp-router.ic-ag/mcp",
+        "headers": {
+          "Authorization": "Bearer mcp_..."
+        }
+      }
+    }
+  }
   ```
-- Her proje kökünde `docs/CLAUDE.md.template` dosyasından uyarlanmış kısa bir `CLAUDE.md`.
-- LLM backend: İç ağdaki **`glm-5.3-flash`** (vLLM / SGLang üzerinde **Prefix Caching** açık olması önerilir).
+- Her proje kökünde `docs/AGENT_RULES.md.template` dosyasından uyarlanmış kısa bir kural dosyası (`AGENTS.md`, `CLAUDE.md`, `.cursorrules` vb.).
+- LLM backend: Lokal (vLLM / SGLang / Ollama — **Prefix Caching** açık olması önerilir) veya harici herhangi bir model.
 
 ---
 

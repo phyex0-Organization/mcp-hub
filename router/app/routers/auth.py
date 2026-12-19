@@ -48,18 +48,18 @@ async def me(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]
     }
 
 
-@router.get("/me/claude-setup")
-async def my_claude_setup(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
+@router.get("/me/env-setup")
+async def my_env_setup(user: dict[str, Any] = Depends(get_current_user)) -> dict[str, Any]:
     """Return user's LLM env exports (with decrypted key for their own terminal)."""
     llm_env = dict(user.get("llm_env") or {})
     exports: dict[str, str] = {}
     if llm_env.get("base_url"):
-        exports["ANTHROPIC_BASE_URL"] = llm_env["base_url"]
+        exports["LLM_BASE_URL"] = llm_env["base_url"]
     if llm_env.get("model"):
-        exports["ANTHROPIC_MODEL"] = llm_env["model"]
+        exports["LLM_MODEL"] = llm_env["model"]
     api_key = decrypt_secret(llm_env.get("api_key_enc"))
     if api_key:
-        exports["ANTHROPIC_AUTH_TOKEN"] = api_key
+        exports["LLM_API_KEY"] = api_key
     for k, v in (llm_env.get("extra_env") or {}).items():
         exports[str(k)] = str(v)
 

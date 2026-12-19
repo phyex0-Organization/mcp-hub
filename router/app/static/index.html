@@ -56,15 +56,15 @@
 
     <!-- TOKENS -->
     <div id="tab-tokens" class="card">
-      <h3>Agent (Claude Code) MCP Token Üret</h3>
+      <h3>Agent / IDE İçin MCP Token Üret</h3>
       <div class="row">
-        <input id="tokName" placeholder="Token adı (ör. macbook-claude)" />
+        <input id="tokName" placeholder="Token adı (ör. laptop-ide)" />
         <input id="tokTenant" placeholder="Ekip ID (ör. ekip-odeme)" />
         <input id="tokProfile" value="backend-dev" placeholder="Profil" />
         <button onclick="createToken()">Token Üret</button>
       </div>
       <div id="newTokenBox" class="hidden" style="margin-top:12px;">
-        <strong>Hazır Claude Code Bağlantı Komutu (Token yalnızca 1 kez gösterilir):</strong>
+        <strong>Hazır MCP Bağlantı Ayarı — Tüm MCP uyumlu araçlar için (Token yalnızca 1 kez gösterilir):</strong>
         <pre id="newTokenCmd"></pre>
       </div>
       <table style="margin-top:14px;">
@@ -106,8 +106,8 @@
     <div id="tab-llm" class="card hidden">
       <h3>Kişisel LLM Ortam Ayarları</h3>
       <div class="row">
-        <input id="llmBaseUrl" placeholder="Base URL (http://llm.ic-ag/v1)" />
-        <input id="llmModel" placeholder="Model (glm-5.3-flash)" />
+        <input id="llmBaseUrl" placeholder="Base URL (http://llm-gateway.ic-ag/v1)" />
+        <input id="llmModel" placeholder="Model (ör. lokal veya harici model)" />
         <input id="llmKey" type="password" placeholder="API Key (opsiyonel)" />
         <button onclick="saveLlmEnv()">Kaydet</button>
       </div>
@@ -303,10 +303,10 @@ async function loadTokens() {
 async function createToken() {
   const res = await api('/api/tokens', {
     method: 'POST',
-    body: JSON.stringify({ name: tokName.value || 'claude-cli', tenant_id: tokTenant.value || null, profile_name: tokProfile.value || 'backend-dev' })
+    body: JSON.stringify({ name: tokName.value || 'ide-agent', tenant_id: tokTenant.value || null, profile_name: tokProfile.value || 'backend-dev' })
   });
   newTokenBox.classList.remove('hidden');
-  newTokenCmd.textContent = res.claude_mcp_command;
+  newTokenCmd.textContent = JSON.stringify(res.mcp_config, null, 2);
   await loadTokens();
 }
 
@@ -316,7 +316,7 @@ async function revokeToken(id) {
 }
 
 async function loadLlmSetup() {
-  const res = await api('/api/auth/me/claude-setup');
+  const res = await api('/api/auth/me/env-setup');
   llmBaseUrl.value = (me.llm_env && me.llm_env.base_url) || '';
   llmModel.value = (me.llm_env && me.llm_env.model) || '';
   llmExportPre.textContent = res.shell_snippet || '# Henüz LLM env tanımlanmadı';

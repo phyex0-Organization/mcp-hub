@@ -2,11 +2,11 @@
 
 ## 1. Problem Tanımı ve Kısıtlar
 
-- **Kapalı Ağ (Air-Gapped):** LLM (`glm-5.3-flash`) ve geliştirme araçları internete çıkamaz.
-- **Model Kısıtları:** Paylaşımlı sunucuda uzun context KV-cache (prefill) yükünü büyütür ve **token/sn hızını düşürür**. Çok fazla MCP tool şeması modeli yavaşlatır ve tool-calling başarısını düşürür.
-- **Tekrarlı Okuma Maliyeti:** Agent her görevde dosyaları baştan sona okumakta, iç Nexus/JFrog JAR'larını `unzip`/`javap` ile açıp incelemekte ve vakit kaybetmektedir.
-- **Model Cutoff Problemi:** Sabit ağırlıklı açık kaynak modeller güncel framework (örn. Spring Boot 3.4+) API'lerini veya kurum içi kütüphaneleri bilemez.
-- **Kurumsal İzolasyon:** Birden fazla ekip ortak sunucuyu kullanabilmeli, ancak bir ekibin erişimi/izni olmayan repo, JAR veya AKD dokümanları başka bir ekibe kesinlikle sızmamalıdır.
+- **Ortam Esnekliği (Kapalı Ağ & Hibrit):** İnternete çıkmayan kapalı ağlarda (air-gapped) lokal modellerle ya da standart ağlarda harici LLM'lerle sorunsuz çalışır.
+- **Model & Araç Bağımsız Verimlilik:** Özellikle context penceresi veya token/sn hızı sınırlı modellerde gereksiz dosya taramayı önleyerek her MCP uyumlu araçta (IDE veya CLI agent'ları) yüksek hız ve tutarlılık sağlar.
+- **Grup & Ekip Çalışmasına Uygunluk:** Birden fazla ekip ortak sunucuyu güvenle paylaşabilir; her ekip kendi Git repoları, bağımlılıkları ve dokümanlarıyla izole kalırken ekip içi tüm üyeler aynı güncel bilgi havuzundan beslenir.
+- **Tekrarlı Okuma & JAR Maliyeti:** Agent her görevde dosyaları baştan sona okumak veya iç Nexus/JFrog JAR'larını açmak yerine tek çağrıda yapısal özet ve imza alır.
+- **Model Cutoff Problemi:** Sabit ağırlıklı modeller güncel framework (örn. Spring Boot 4.x) API'lerini veya kurum içi kütüphaneleri doküman + JAR indeksinden doğrular.
 
 ---
 
@@ -16,7 +16,7 @@ Sistem **4 ana Docker servisi** ve **MongoDB 8** üzerine kurulur (`mcp-router` 
 
 ```mermaid
 flowchart TB
-    Dev["Claude Code (glm-5.3-flash)"] -->|Streamable HTTP + Bearer Token| Router["mcp-router (Gateway + Admin UI)"]
+    Dev["MCP Uyumlu AI Aracı (IDE / CLI)"] -->|Streamable HTTP + Bearer Token| Router["mcp-router (Gateway + Admin UI)"]
     Router -->|Session + RBAC + Audit| Mongo[("MongoDB 8")]
     Router -->|Tenant & Tool Allowlist| CodeMCP["mcp-code (Graphify + JAR/NPM)"]
     Router -->|Tenant & Tool Allowlist| DocsMCP["mcp-docs (AKD + Tech Docs FTS5)"]
@@ -32,16 +32,16 @@ flowchart TB
 
 ### Neden Router İçinde İkinci Bir LLM Yok?
 - Canlı sorgu anında araya ikinci bir LLM koymak gecikmeyi ve paylaşımlı GPU yükünü **2 katına** çıkarır.
-- Claude Code'un kendi agent döngüsü orkestrasyonu yapar; Router yalnızca **Auth, Tenant Yönlendirme, Tool Filtreleme, Session Takibi ve Audit** görevlerini üstlenir.
+- Bağlı AI istemcisinin kendi agent döngüsü orkestrasyonu yapar; Router yalnızca **Auth, Tenant Yönlendirme, Tool Filtreleme, Session Takibi ve Audit** görevlerini üstlenir.
 
 ---
 
 ## 3. Servisler ve Sorumluluklar
 
 ### 3.1. `mcp-router` (Gateway + Admin Control Plane)
-- **Tek Endpoint:** Geliştiriciler Claude Code'a tek bir `Streamable HTTP` adresi bağlar.
+- **Tek Endpoint:** Geliştiriciler kullandıkları herhangi bir MCP destekli IDE/CLI aracına tek bir `Streamable HTTP` adresi bağlar.
 - **Default Admin & Kullanıcı Yönetimi:** İlk açılışta `bootstrap.yaml` / env üzerinden default `admin` oluşur. Admin UI üzerinden ekip (`tenant`), kullanıcı ve servis hesapları yönetilir.
-- **Agent MCP Token Üretimi:** Ekrandan kullanıcı/ekip bazlı Bearer token üretilir (`sha256` hash'i DB'de tutulur). Kullanıcıya kopyalanabilir hazır `claude mcp add ...` komutu verilir. Token istendiğinde tek tıkla iptal (`revoke`) edilebilir.
+- **Agent MCP Token Üretimi:** Ekrandan kullanıcı/ekip bazlı Bearer token üretilir (`sha256` hash'i DB'de tutulur). Kullanıcıya herhangi bir MCP istemcisine yapıştırabileceği hazır JSON/CLI bağlantı ayarı verilir. Token istendiğinde tek tıkla iptal (`revoke`) edilebilir.
 - **Profil / Tool Allowlist:** Arka MCP'lerdeki tüm tool'lar değil, yalnızca aktif profile (örn. `backend-dev`) tanımlı sade 5–7 tool modele açılır.
 - **Session State (`Mcp-Session-Id`):**
   - Aktif proje / bağımlılık versiyonları (working set) oturum boyunca hatırlanır.
@@ -99,11 +99,11 @@ flowchart TB
   - `mcp-router`: Spring Boot 4.x.x + MongoDB 8 (Default Admin, Ekip/Kullanıcı CRUD, LLM Env, Bearer Token üretimi/iptali, Audit log, `bootstrap.yaml` loader).
   - `mcp-docs`: Word/PDF/MD → Markdown + SQLite FTS5 (`search_docs`, `get_doc_section`).
   - `mcp-code`: 1 Git reposu + `javap`/Graphify ile temel sembol/graf sorgulama.
-  - Docker Compose ile yerel/sunucu testi ve `glm-5.3-flash` üzerinde token/sn ölçümü.
+  - Docker Compose ile yerel/sunucu testi ve hedef LLM üzerinde token/sn & doğruluk ölçümü.
 - **Faz 2 (Otomasyon & Bağımlılık Linker):**
   - `indexer-worker` cron/webhook senkronizasyonu.
   - Maven/Gradle/NPM manifest çözümleme + Nexus/JFrog'dan otomatik çekme + `USES_SYMBOL` cross-linking.
   - Teknoloji dokümanları (`tech:version`) ve `GLOSSARY` desteği.
 - **Faz 3 (Admin UI & Gelişmiş Yönetim):**
-  - Web UI (Ekip/Kullanıcı/Token yönetimi, hazır `claude mcp add` kopyalama, masaüstü dosya upload, Audit & Session istatistik ekranı, Profil/Tool allowlist yönetimi).
+  - Web UI (Ekip/Kullanıcı/Token yönetimi, hazır MCP bağlantı ayarı kopyalama, masaüstü dosya upload, Audit & Session istatistik ekranı, Profil/Tool allowlist yönetimi).
   - İleride yeni MCP ekleme (Jira, PostgreSQL read-only vb.).

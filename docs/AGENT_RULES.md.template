@@ -1,0 +1,16 @@
+# Proje Kural Şablonu (Tüm MCP Uyumlu AI Araçları ve Modeller İçin)
+
+Bu şablonu projenizin kullandığı araca göre `AGENTS.md`, `CLAUDE.md`, `.cursorrules` veya `copilot-instructions.md` olarak uyarlayabilirsiniz. Amaç, hem lokal hem bulut modellerde gereksiz dosya taramayı önleyip hızlı ve tutarlı sonuç almaktır.
+
+## 1. Keşif ve Okuma Disiplini
+- **Dosyaları asla baştan sona okuma.** Önce `mcp-code` (`search_symbol`, `query_code_graph`) veya arama aracıyla hedef dosya ve satır numarasını bul; ardından yalnızca ilgili satır aralığını oku.
+- **JAR / Bağımlılık incelemek için asla `unzip`, `jar tf` veya lokal cache taraması yapma.** Doğrudan `get_symbol_api` aracını kullan.
+- **AKD ve iş kuralları için** önce `search_docs` ile ilgili başlığı bul, ardından yalnızca o bölümü `get_doc_section` ile oku.
+
+## 2. Güncel Teknoloji / Framework Kullanımı
+- `pom.xml` / `build.gradle` / `package.json` içindeki versiyonlara göre çalış.
+- Yeni veya değişmiş olabilecek framework API'leri için tahminde bulunma; önce `search_tech_docs` ve `get_symbol_api` ile doğrula.
+
+## 3. Değişiklik ve Doğrulama Akışı
+- 3 veya daha fazla dosyayı etkileyen işlerde kod yazmaya başlamadan önce kısa (5–10 satır) bir plan çıkar ve hangi mevcut sınıfı kalıp olarak alacağını belirt.
+- Tam build yerine yalnızca değiştirdiğin modülü/testi derle ve hata durumunda sadece ilgili hata satırlarını incele.

@@ -30,13 +30,11 @@
   "tenant_id": "ekip-odeme",
   "is_active": true,
   "llm_env": {
-    "provider": "glm-local",
+    "provider": "openai-compatible",
     "base_url": "http://llm-gateway.ic-ag/v1",
-    "model": "glm-5.3-flash",
+    "model": "<model-adi>",
     "api_key_enc": "<fernet_encrypted_optional>",
-    "extra_env": {
-      "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"
-    }
+    "extra_env": {}
   },
   "created_at": "ISODate"
 }
@@ -47,7 +45,7 @@
 ```json
 {
   "_id": "ObjectId",
-  "name": "halit-macbook-claude",
+  "name": "halit-laptop-ide",
   "token_hash": "<sha256_hex>",
   "token_prefix": "mcp_ekip_9f2a",
   "user_id": "ObjectId",

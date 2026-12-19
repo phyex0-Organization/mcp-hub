@@ -72,7 +72,7 @@ async def create_or_update_tenant(body: TenantCreate, _: dict = Depends(require_
 # ---------- Users & LLM Env ----------
 
 class LlmEnvPayload(BaseModel):
-    provider: str = "glm-local"
+    provider: str = "openai-compatible"
     base_url: str | None = None
     model: str | None = None
     api_key: str | None = None
@@ -242,17 +242,22 @@ async def create_token(body: TokenCreate, current: dict = Depends(get_current_us
     }
     res = await db.mcp_tokens.insert_one(doc)
 
-    claude_cmd = (
-        f'claude mcp add --transport http team-brain {settings.mcp_public_url} '
-        f'--header "Authorization: Bearer {raw}"'
-    )
+    mcp_config = {
+        "mcpServers": {
+            "mcp-hub": {
+                "type": "http",
+                "url": settings.mcp_public_url,
+                "headers": {"Authorization": f"Bearer {raw}"},
+            }
+        }
+    }
     return {
         "id": str(res.inserted_id),
         "token": raw,  # Shown only once
         "token_prefix": prefix,
         "tenant_id": tenant_id,
         "profile_name": body.profile_name,
-        "claude_mcp_command": claude_cmd,
+        "mcp_config": mcp_config,
     }
 
 
