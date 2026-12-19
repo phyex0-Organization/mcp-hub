@@ -8,7 +8,7 @@ from pydantic import BaseModel, Field
 from app.config import settings
 from app.db import get_db
 from app.deps import get_current_user, require_admin
-from app.security import encrypt_secret, generate_mcp_token, hash_password
+from app.security import decrypt_secret, encrypt_secret, generate_mcp_token, hash_password
 
 router = APIRouter(prefix="/api", tags=["admin"])
 
@@ -274,16 +274,98 @@ async def revoke_token(token_id: str, current: dict = Depends(get_current_user))
 
 # ---------- Backends & Profiles ----------
 
+class BackendCreate(BaseModel):
+    name: str = Field(..., pattern=r"^[a-z0-9-]+$")
+    url: str
+    enabled: bool = True
+    exposed_tools: list[str] = []
+    bearer_token: str | None = None
+
+
+class ProfileCreate(BaseModel):
+    name: str = Field(..., pattern=r"^[a-z0-9-]+$")
+    description: str = ""
+    allowed_tools: list[str] = []
+
+
 @router.get("/backends")
 async def list_backends(_: dict = Depends(require_admin)) -> list[dict[str, Any]]:
     db = get_db()
-    return [b async for b in db.mcp_backends.find().sort("_id", 1)]
+    rows = []
+    async for b in db.mcp_backends.find().sort("_id", 1):
+        rows.append({
+            "name": b["_id"],
+            "url": b["url"],
+            "enabled": b.get("enabled", True),
+            "exposed_tools": b.get("exposed_tools", []),
+            "has_auth": bool(b.get("auth_token_enc")),
+        })
+    return rows
+
+
+@router.post("/backends", status_code=status.HTTP_201_CREATED)
+async def upsert_backend(body: BackendCreate, _: dict = Depends(require_admin)) -> dict[str, Any]:
+    db = get_db()
+    update: dict[str, Any] = {
+        "url": body.url.strip(),
+        "enabled": body.enabled,
+        "exposed_tools": body.exposed_tools,
+        "updated_at": datetime.now(timezone.utc),
+    }
+    if body.bearer_token is not None:
+        update["auth_token_enc"] = encrypt_secret(body.bearer_token) if body.bearer_token else None
+    await db.mcp_backends.update_one({"_id": body.name}, {"$set": update}, upsert=True)
+    return {"name": body.name, "status": "saved"}
+
+
+@router.delete("/backends/{name}")
+async def delete_backend(name: str, _: dict = Depends(require_admin)) -> dict[str, Any]:
+    db = get_db()
+    res = await db.mcp_backends.delete_one({"_id": name})
+    if res.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Backend not found")
+    return {"name": name, "deleted": True}
+
+
+@router.post("/backends/{name}/discover")
+async def discover_backend_tools(name: str, _: dict = Depends(require_admin)) -> dict[str, Any]:
+    import httpx
+    db = get_db()
+    backend = await db.mcp_backends.find_one({"_id": name})
+    if not backend:
+        raise HTTPException(status_code=404, detail="Backend not found")
+
+    headers: dict[str, str] = {}
+    tok = decrypt_secret(backend.get("auth_token_enc"))
+    if tok:
+        headers["Authorization"] = f"Bearer {tok}"
+
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        r = await client.post(
+            backend["url"],
+            json={"jsonrpc": "2.0", "id": "discover", "method": "tools/list", "params": {}},
+            headers=headers,
+        )
+        r.raise_for_status()
+        tools = (r.json().get("result") or {}).get("tools", [])
+        return {"name": name, "tools": tools}
 
 
 @router.get("/profiles")
 async def list_profiles(_: dict = Depends(get_current_user)) -> list[dict[str, Any]]:
     db = get_db()
-    return [p async for p in db.tool_profiles.find().sort("_id", 1)]
+    return [{"name": p["_id"], "description": p.get("description", ""), "allowed_tools": p.get("allowed_tools", [])} async for p in db.tool_profiles.find().sort("_id", 1)]
+
+
+@router.post("/profiles", status_code=status.HTTP_201_CREATED)
+async def upsert_profile(body: ProfileCreate, _: dict = Depends(require_admin)) -> dict[str, Any]:
+    db = get_db()
+    await db.tool_profiles.update_one(
+        {"_id": body.name},
+        {"$set": {"description": body.description, "allowed_tools": body.allowed_tools}, "$setOnInsert": {"created_at": datetime.now(timezone.utc)}},
+        upsert=True,
+    )
+    return {"name": body.name, "status": "saved"}
 
 
 # ---------- Audit Logs ----------

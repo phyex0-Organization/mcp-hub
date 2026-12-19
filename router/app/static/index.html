@@ -50,6 +50,7 @@
       <button class="tab" onclick="showTab('sources', this)">Repolar & Dokümanlar</button>
       <button class="tab" onclick="showTab('llm', this)">LLM Env Ayarları</button>
       <button class="tab adminOnly" onclick="showTab('users', this)">Kullanıcılar & Ekipler</button>
+      <button class="tab adminOnly" onclick="showTab('backends', this)">MCP Backends</button>
       <button class="tab" onclick="showTab('audit', this)">Audit Loglar</button>
     </div>
 
@@ -138,6 +139,23 @@
       </table>
     </div>
 
+    <!-- MCP BACKENDS -->
+    <div id="tab-backends" class="card hidden">
+      <h3>Harici / Dockerize MCP Backend Ekle</h3>
+      <div class="row">
+        <input id="bkName" placeholder="ad (ör. mcp-jira)" />
+        <input id="bkUrl" placeholder="URL (http://mcp-jira:8004/mcp veya dış URL)" style="min-width:280px;" />
+        <input id="bkToken" type="password" placeholder="Bearer Token (opsiyonel)" />
+        <input id="bkTools" placeholder="exposed_tools (virgülle, ör. jira_search)" style="min-width:240px;" />
+        <button onclick="saveBackend()">Backend Kaydet</button>
+      </div>
+      <table style="margin-top:14px;">
+        <thead><tr><th>Ad</th><th>URL</th><th>Durum</th><th>Exposed Tools</th><th></th></tr></thead>
+        <tbody id="backendsBody"></tbody>
+      </table>
+      <pre id="discoverPre" class="hidden" style="margin-top:12px;"></pre>
+    </div>
+
     <!-- AUDIT -->
     <div id="tab-audit" class="card hidden">
       <h3>Son Audit Kayıtları</h3>
@@ -170,7 +188,40 @@ async function login() {
     });
     jwt = res.access_token;
     localStorage.setItem('mcp_hub_jwt', jwt);
-    await let discoveredRepos = [];
+    await async function loadBackends() {
+  const rows = await api('/api/backends');
+  backendsBody.innerHTML = rows.map(b => `
+    <tr>
+      <td><strong>${b.name}</strong></td><td><code>${b.url}</code></td><td>${b.enabled ? 'Aktif' : 'Pasif'}</td>
+      <td><code>${(b.exposed_tools || []).join(', ') || '*'}</code></td>
+      <td>
+        <button onclick="discoverBackend('${b.name}')">Keşfet</button>
+        <button class="danger" onclick="deleteBackend('${b.name}')">Sil</button>
+      </td>
+    </tr>`).join('');
+}
+
+async function saveBackend() {
+  const tools = bkTools.value.split(',').map(s => s.trim()).filter(Boolean);
+  await api('/api/backends', {
+    method: 'POST',
+    body: JSON.stringify({ name: bkName.value, url: bkUrl.value, bearer_token: bkToken.value || null, exposed_tools: tools, enabled: true })
+  });
+  await loadBackends();
+}
+
+async function discoverBackend(name) {
+  const res = await api(`/api/backends/${name}/discover`, { method: 'POST' });
+  discoverPre.classList.remove('hidden');
+  discoverPre.textContent = JSON.stringify(res.tools.map(t => t.name), null, 2);
+}
+
+async function deleteBackend(name) {
+  await api(`/api/backends/${name}`, { method: 'DELETE' });
+  await loadBackends();
+}
+
+let discoveredRepos = [];
 async function discoverRepos() {
   const tid = srcTenant.value || me.tenant_id;
   discoveredRepos = await api(`/api/tenants/${tid}/discover-repos`, {
@@ -235,7 +286,7 @@ async function initApp() {
     meName.textContent = me.username;
     meRole.textContent = me.role;
     if (me.role !== 'admin') document.querySelectorAll('.adminOnly').forEach(e => e.classList.add('hidden'));
-    await Promise.all([loadTokens(), loadLlmSetup(), loadAudit(), me.role === 'admin' ? loadUsers() : Promise.resolve()]);
+    await Promise.all([loadTokens(), loadLlmSetup(), loadAudit(), me.role === 'admin' ? Promise.all([loadUsers(), loadBackends()]) : Promise.resolve()]);
   } catch { logout(); }
 }
 
@@ -318,6 +369,39 @@ async function loadAudit() {
       <td>${new Date(a.created_at).toLocaleString()}</td><td>${a.username || '-'}</td><td>${a.tenant_id || '-'}</td>
       <td><code>${a.tool_name}</code></td><td>${a.duration_ms}</td><td>${a.response_chars}</td><td>${a.status}</td>
     </tr>`).join('');
+}
+
+async function loadBackends() {
+  const rows = await api('/api/backends');
+  backendsBody.innerHTML = rows.map(b => `
+    <tr>
+      <td><strong>${b.name}</strong></td><td><code>${b.url}</code></td><td>${b.enabled ? 'Aktif' : 'Pasif'}</td>
+      <td><code>${(b.exposed_tools || []).join(', ') || '*'}</code></td>
+      <td>
+        <button onclick="discoverBackend('${b.name}')">Keşfet</button>
+        <button class="danger" onclick="deleteBackend('${b.name}')">Sil</button>
+      </td>
+    </tr>`).join('');
+}
+
+async function saveBackend() {
+  const tools = bkTools.value.split(',').map(s => s.trim()).filter(Boolean);
+  await api('/api/backends', {
+    method: 'POST',
+    body: JSON.stringify({ name: bkName.value, url: bkUrl.value, bearer_token: bkToken.value || null, exposed_tools: tools, enabled: true })
+  });
+  await loadBackends();
+}
+
+async function discoverBackend(name) {
+  const res = await api(`/api/backends/${name}/discover`, { method: 'POST' });
+  discoverPre.classList.remove('hidden');
+  discoverPre.textContent = JSON.stringify(res.tools.map(t => t.name), null, 2);
+}
+
+async function deleteBackend(name) {
+  await api(`/api/backends/${name}`, { method: 'DELETE' });
+  await loadBackends();
 }
 
 let discoveredRepos = [];

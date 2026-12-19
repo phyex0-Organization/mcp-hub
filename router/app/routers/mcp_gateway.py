@@ -8,7 +8,7 @@ from fastapi import APIRouter, Header, HTTPException, Request, Response
 from fastapi.responses import JSONResponse
 
 from app.db import get_db
-from app.security import hash_mcp_token
+from app.security import decrypt_secret, hash_mcp_token
 
 router = APIRouter(tags=["mcp-gateway"])
 
@@ -132,10 +132,14 @@ async def mcp_endpoint(
         async with httpx.AsyncClient(timeout=10.0) as client:
             async for backend in db.mcp_backends.find({"enabled": True}):
                 try:
+                    b_headers = {"X-Tenant-Id": tenant_id}
+                    b_tok = decrypt_secret(backend.get("auth_token_enc"))
+                    if b_tok:
+                        b_headers["Authorization"] = f"Bearer {b_tok}"
                     r = await client.post(
                         backend["url"],
                         json={"jsonrpc": "2.0", "id": "list", "method": "tools/list", "params": {}},
-                        headers={"X-Tenant-Id": tenant_id},
+                        headers=b_headers,
                     )
                     r.raise_for_status()
                     backend_tools = (r.json().get("result") or {}).get("tools", [])
@@ -188,15 +192,19 @@ async def mcp_endpoint(
             )
 
         try:
+            b_headers = {
+                "X-Tenant-Id": tenant_id,
+                "X-User-Id": str(user["_id"]),
+                "X-Session-Id": mcp_session_id or "",
+            }
+            b_tok = decrypt_secret(target_backend.get("auth_token_enc"))
+            if b_tok:
+                b_headers["Authorization"] = f"Bearer {b_tok}"
             async with httpx.AsyncClient(timeout=30.0) as client:
                 r = await client.post(
                     target_backend["url"],
                     json=payload,
-                    headers={
-                        "X-Tenant-Id": tenant_id,
-                        "X-User-Id": str(user["_id"]),
-                        "X-Session-Id": mcp_session_id or "",
-                    },
+                    headers=b_headers,
                 )
                 r.raise_for_status()
                 result_json = r.json()
