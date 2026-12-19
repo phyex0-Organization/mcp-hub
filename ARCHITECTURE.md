@@ -2,7 +2,7 @@
 
 ## 1. Problem Tanımı ve Kısıtlar
 
-- **Ortam Esnekliği (Kapalı Ağ & Hibrit):** İnternete çıkmayan kapalı ağlarda (air-gapped) lokal modellerle ya da standart ağlarda harici LLM'lerle sorunsuz çalışır.
+- **Ortam Esnekliği (Offline-First & Hibrit):** İnternet bağlantısı olmadan da lokal modellerle ya da standart ağlarda harici LLM'lerle kolayca çalışır.
 - **Model & Araç Bağımsız Verimlilik:** Özellikle context penceresi veya token/sn hızı sınırlı modellerde gereksiz dosya taramayı önleyerek her MCP uyumlu araçta (IDE veya CLI agent'ları) yüksek hız ve tutarlılık sağlar.
 - **Grup & Ekip Çalışmasına Uygunluk:** Birden fazla ekip ortak sunucuyu güvenle paylaşabilir; her ekip kendi Git repoları, bağımlılıkları ve dokümanlarıyla izole kalırken ekip içi tüm üyeler aynı güncel bilgi havuzundan beslenir.
 - **Tekrarlı Okuma & JAR Maliyeti:** Agent her görevde dosyaları baştan sona okumak veya iç Nexus/JFrog JAR'larını açmak yerine tek çağrıda yapısal özet ve imza alır.
@@ -84,7 +84,7 @@ flowchart TB
 
 ---
 
-## 5. Kapalı Ağ Docker Build Kuralları
+## 5. Offline Docker Build Kuralları
 
 1. **Tek Parça Taşıma:** Tüm bağımlılıklar dışarıda `--platform linux/amd64` ile image'a gömülüp `docker save` / iç Harbor-Nexus registry üzerinden içeri alınır.
 2. **Modelleri Image'a Gömme:** `docling` kullanılacaksa ML modelleri build aşamasında indirilip `HF_HUB_OFFLINE=1` verilir (veya sıfır-model `markitdown`/`pymupdf` tercih edilir).

@@ -2,7 +2,7 @@
 
 MCP destekleyen **herhangi bir AI geliştirme aracında** (IDE eklentileri, CLI coding agent'ları vb.) ve **herhangi bir dil modelinde (LLM)** yaşanan **context şişmesi**, **düşük token/sn performansı**, **JAR/bağımlılık açma maliyeti** ve **model bilgi kesim tarihi (cutoff)** problemlerini çözmek için tasarlanmış, ekip/grup çalışmalarına uygun merkezi **MCP Router ve Bilgi İndeksleme Platformu**.
 
-Kapalı (air-gapped) ağlardan hibrit/bulut ortamlara kadar tüm yapılarda çalışır; küçük/lokal modellerde bile nokta atışı bağlam sunarak yüksek tutarlılık ve hız sağlar.
+İnternet bağlantısı olmadan (tamamen offline) çalışabildiği gibi hibrit ve bulut ortamlara da kolayca uyum sağlar; küçük/lokal modellerde bile nokta atışı bağlam sunarak yüksek tutarlılık ve hız sağlar.
 
 ## Klasör Yapısı
 

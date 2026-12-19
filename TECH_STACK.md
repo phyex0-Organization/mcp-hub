@@ -1,6 +1,6 @@
 # MCP Hub — Teknoloji Stack'i ve Araç Envanteri
 
-Bu doküman, kapalı ağda (air-gapped) çalışacak **MCP Hub** platformunun tüm katmanları için seçilen kesin teknoloji, kütüphane ve Docker base image kararlarını bir araya getirir.
+Bu doküman, internet bağlantısı olmadan (offline) veya hibrit ortamlarda çalışabilen **MCP Hub** platformunun tüm katmanları için seçilen teknoloji, kütüphane ve Docker base image kararlarını bir araya getirir.
 
 ---
 
@@ -8,7 +8,7 @@ Bu doküman, kapalı ağda (air-gapped) çalışacak **MCP Hub** platformunun t�
 
 | Katman | Teknoloji / Kütüphane | Neden Seçildi? |
 | :--- | :--- | :--- |
-| **Container & Orkestrasyon** | Docker + Docker Compose (`linux/amd64`) | Dışarıda tek `.tar` olarak build edilip kapalı ağa taşınabilir |
+| **Container & Orkestrasyon** | Docker + Docker Compose (`linux/amd64`) | Tek `.tar` veya registry üzerinden internet olmadan da kolayca taşınıp çalıştırılabilir |
 | **Control Plane DB** | **MongoDB 8** (`Spring Data MongoDB`) | Kullanıcı, ekip, LLM env, MCP token, session ve audit logları için esnek belge yapısı |
 | **Router + Admin + Worker** | **Java 21+ / Spring Boot 4.x.x** (`Spring Web`, `Spring Security`, `RestClient`/`WebClient`) | Kurum içi ana geliştirme stack'i; JAR/Maven/Nexus çözümlemesi JVM içinde doğal çalışır |
 | **JAR & Maven Çözümleme** | **ClassGraph + ASM + JavaParser + Eclipse Aether** | Subprocess açmadan `.jar`/`.class` imzalarını okur ve Graphify'ı tetikler |
@@ -90,7 +90,7 @@ Bu doküman, kapalı ağda (air-gapped) çalışacak **MCP Hub** platformunun t�
 
 ---
 
-## 4. Kapalı Ağ Build & Taşıma Akışı
+## 4. Offline Build & Taşıma Akışı
 
 ```bash
 # 1. İnternet erişimli build makinesinde imajları oluştur:
@@ -100,7 +100,7 @@ docker compose -f deploy/docker-compose.example.yaml build
 docker save -o mcp-hub-images.tar \
   mcp-hub-mcp-router mcp-hub-mcp-code mcp-hub-mcp-docs mcp-hub-indexer-worker mongo:8
 
-# 3. Kapalı ağdaki sunucuda yükle ve başlat:
+# 3. Hedef sunucuda (internet olmadan da) yükle ve başlat:
 docker load -i mcp-hub-images.tar
 docker compose up -d
 ```
