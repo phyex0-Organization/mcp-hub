@@ -12,7 +12,7 @@
 
 ## 2. Yüksek Seviyeli Mimari
 
-Sistem **4 ana Docker servisi** ve **PostgreSQL** üzerine kurulur. Öndeki **MCP Router**, LLM içermeyen deterministik bir ağ geçidi ve kontrol düzlemidir (Control Plane).
+Sistem **4 ana Docker servisi** ve **MongoDB 8** üzerine kurulur (`mcp-router` ve `indexer-worker` **Spring Boot 4.x.x / Java 21+**, `mcp-code` ve `mcp-docs` ise reuse edilen **Python MCP konteynerleri**dir). Öndeki **MCP Router**, LLM içermeyen deterministik bir ağ geçidi ve kontrol düzlemidir (Control Plane).
 
 ```mermaid
 flowchart TB

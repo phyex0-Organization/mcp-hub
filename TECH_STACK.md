@@ -9,30 +9,30 @@ Bu doküman, kapalı ağda (air-gapped) çalışacak **MCP Hub** platformunun t�
 | Katman | Teknoloji / Kütüphane | Neden Seçildi? |
 | :--- | :--- | :--- |
 | **Container & Orkestrasyon** | Docker + Docker Compose (`linux/amd64`) | Dışarıda tek `.tar` olarak build edilip kapalı ağa taşınabilir |
-| **Control Plane DB** | **PostgreSQL 16** (`SQLAlchemy 2.x` + `asyncpg` + `Alembic`) | Kullanıcı, ekip, token, session ve `JSONB` audit logları için tek sağlam DB |
-| **Doküman Arama Motoru** | **SQLite 3 FTS5** (`bm25()`) | GPU gerektirmez, milisaniyede tam metin + başlık bazlı arama, tenant başına izole `.db` |
-| **Kod / AST / Graf Motoru** | **Graphify** (`graphifyy[mcp]`, Tree-sitter + NetworkX) | 0 token lokal AST parse ve call-graph; kapalı ağda AI bağlantısı olmadan çalışır |
-| **MCP Protokolü** | **FastMCP** (`Streamable HTTP`) | Claude Code ile doğrudan uyumlu, proxy/mount desteği güçlü |
-| **API & Admin Backend** | **FastAPI** + **Pydantic v2** + `httpx` | Hızlı, tip güvenli, async proxy ve REST API |
-| **Admin Web UI** | **React + Vite + TypeScript** *(veya hafif alternatif: Jinja2 + HTMX)* | Multi-stage Docker build ile tek statik bundle olarak `mcp-router`'dan servis edilir |
+| **Control Plane DB** | **MongoDB 8** (`Spring Data MongoDB`) | Kullanıcı, ekip, LLM env, MCP token, session ve audit logları için esnek belge yapısı |
+| **Router + Admin + Worker** | **Java 21+ / Spring Boot 4.x.x** (`Spring Web`, `Spring Security`, `RestClient`/`WebClient`) | Kurum içi ana geliştirme stack'i; JAR/Maven/Nexus çözümlemesi JVM içinde doğal çalışır |
+| **JAR & Maven Çözümleme** | **ClassGraph + ASM + JavaParser + Eclipse Aether** | Subprocess açmadan `.jar`/`.class` imzalarını okur ve Graphify'ı tetikler |
+| **Doküman ETL (Worker)** | **Apache PDFBox + Apache POI** | Saf Java PDF/Word → Markdown dönüşümü (0 ML modeli, hafif image) |
+| **Kod / AST MCP (`mcp-code`)** | **Python + Graphify** (Reuse konteyner) | Hazır Tree-sitter + NetworkX `graph.json` motoru; Docker konteyneri olarak reuse edilir |
+| **Doküman MCP (`mcp-docs`)** | **Python + SQLite 3 FTS5 (`bm25()`)** (Reuse konteyner) | GPU gerektirmez, milisaniyede bölüm bazlı arama; Docker konteyneri olarak reuse edilir |
+| **Admin Web UI** | **React + Vite + TypeScript** *(veya Thymeleaf/HTMX)* | Multi-stage Docker build ile `mcp-router`'dan servis edilir |
 
 ---
 
 ## 2. Servis Bazlı Detaylı Envanter
 
-### 2.1. `mcp-router` (Gateway + Admin UI)
-- **Base Image:** `python:3.12-slim` (UI için multi-stage `node:20-alpine` build aşaması)
-- **Python Paketleri:**
-  - `fastapi`, `uvicorn[standard]`, `fastmcp`, `httpx`, `pydantic-settings`, `pyyaml`
-  - `sqlalchemy[asyncio]`, `asyncpg`, `alembic`
-  - `passlib[argon2]` (Admin UI kullanıcı şifre hash'i)
-  - `cryptography` (Fernet — ekip Git/Nexus servis token'larını DB'de şifreli saklamak için)
+### 2.1. `mcp-router` (Spring Boot 4.x.x — Gateway + Admin UI + Session + Audit)
+- **Base Image:** `eclipse-temurin:21-jre-jammy` (build: `maven:3.9-eclipse-temurin-21`)
+- **Bağımlılıklar:**
+  - `spring-boot-starter-web` (veya `webflux`), `spring-boot-starter-security`, `spring-boot-starter-data-mongodb`, `spring-boot-starter-validation`
+  - `jackson-dataformat-yaml` (`bootstrap.yaml` yükleme)
+  - `jjwt` / Spring Security Crypto (Admin JWT + MCP Bearer `sha256` + AES-GCM/Fernet şifreleme)
 - **Sorumluluklar:**
   - `Authorization: Bearer <token>` doğrulama (`sha256` hash eşleşmesi)
   - `Mcp-Session-Id` takibi (aktif proje/working-set + tekrarlı okuma engelleme)
-  - Profil bazlı tool allowlist (`backend-dev` vb.)
-  - `audit_logs` yazımı
-  - Admin UI + REST API (Default Admin, Ekip, Kullanıcı, Token üretme/iptal, Hazır `claude mcp add` çıktısı)
+  - Profil bazlı tool allowlist (`backend-dev` vb.) ve harici/Dockerize MCP backend ekleme
+  - MongoDB 8 `audit_logs` yazımı
+  - Admin UI + REST API (Default Admin, Ekip, Kullanıcı, LLM Env, Token üretme/iptal, Hazır `claude mcp add` çıktısı)
 
 ### 2.2. `mcp-code` (Kod & Bağımlılık Grafı MCP)
 - **Base Image:** `python:3.12-slim` + `openjdk-21-jdk-headless` *(Not: `javap` yalnızca JDK'da bulunur, JRE yetmez)*
