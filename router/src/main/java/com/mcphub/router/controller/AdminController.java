@@ -11,6 +11,8 @@ import com.mcphub.router.repo.UserRepository;
 import com.mcphub.router.service.CryptoService;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestClient;
@@ -28,7 +30,9 @@ public class AdminController {
     private final ToolProfileRepository profileRepo;
     private final AuditLogRepository auditRepo;
     private final CryptoService crypto;
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient = RestClient.builder()
+            .requestFactory(new SimpleClientHttpRequestFactory())
+            .build();
 
     public AdminController(
             UserRepository userRepo,
@@ -133,7 +137,7 @@ public class AdminController {
     public Map<String, Object> discoverTools(@PathVariable String name) {
         McpBackendDocument b = backendRepo.findById(name)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Backend not found"));
-        var spec = restClient.post().uri(b.getUrl());
+        var spec = restClient.post().uri(b.getUrl()).contentType(MediaType.APPLICATION_JSON);
         String tok = crypto.decrypt(b.getAuthTokenEnc());
         if (tok != null && !tok.isBlank()) {
             spec = spec.header("Authorization", "Bearer " + tok);

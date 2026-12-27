@@ -4,9 +4,8 @@ server:
 spring:
   application:
     name: indexer-worker
-  data:
-    mongodb:
-      uri: ${MONGO_URI:mongodb://mcp_hub:changeme@localhost:27017/mcp_hub?authSource=admin}
+  mongodb:
+    uri: ${MONGO_URI:mongodb://mcp_hub:changeme@localhost:27017/mcp_hub?authSource=admin}
 
 mcp-hub:
   tenants-root: ${TENANTS_ROOT:/data/tenants}

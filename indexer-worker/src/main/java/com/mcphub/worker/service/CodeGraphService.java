@@ -1,6 +1,6 @@
 package com.mcphub.worker.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.mcphub.worker.model.UserDoc;
 import io.github.classgraph.ClassGraph;
 import io.github.classgraph.ClassInfo;

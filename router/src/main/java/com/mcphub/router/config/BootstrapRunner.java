@@ -1,7 +1,6 @@
 package com.mcphub.router.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+import org.yaml.snakeyaml.Yaml;
 import com.mcphub.router.model.McpBackendDocument;
 import com.mcphub.router.model.ToolProfileDocument;
 import com.mcphub.router.model.UserDocument;
@@ -66,8 +65,11 @@ public class BootstrapRunner implements CommandLineRunner {
         Path cfg = Path.of(props.bootstrapConfig());
         if (!Files.exists(cfg)) return;
 
-        ObjectMapper yaml = new ObjectMapper(new YAMLFactory());
-        Map<String, Object> data = yaml.readValue(cfg.toFile(), Map.class);
+        Yaml yaml = new Yaml();
+        Map<String, Object> data;
+        try (var in = Files.newInputStream(cfg)) {
+            data = yaml.load(in);
+        }
         if (data == null) return;
 
         Object backendsObj = data.get("backends");

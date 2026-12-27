@@ -4,6 +4,8 @@ import com.mcphub.router.model.*;
 import com.mcphub.router.repo.*;
 import com.mcphub.router.service.CryptoService;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestClient;
@@ -21,7 +23,9 @@ public class McpGatewayController {
     private final McpSessionRepository sessionRepo;
     private final AuditLogRepository auditRepo;
     private final CryptoService crypto;
-    private final RestClient restClient = RestClient.create();
+    private final RestClient restClient = RestClient.builder()
+            .requestFactory(new SimpleClientHttpRequestFactory())
+            .build();
 
     public McpGatewayController(
             McpTokenRepository tokenRepo,
@@ -117,7 +121,9 @@ public class McpGatewayController {
             List<Map<String, Object>> aggregated = new ArrayList<>();
             for (McpBackendDocument b : backendRepo.findByEnabledTrue()) {
                 try {
-                    var spec = restClient.post().uri(b.getUrl()).header("X-Tenant-Id", workspaceId);
+                    var spec = restClient.post().uri(b.getUrl())
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .header("X-Tenant-Id", workspaceId);
                     String bTok = crypto.decrypt(b.getAuthTokenEnc());
                     if (bTok != null && !bTok.isBlank()) spec = spec.header("Authorization", "Bearer " + bTok);
                     Map<String, Object> resp = spec
@@ -161,6 +167,7 @@ public class McpGatewayController {
 
             try {
                 var spec = restClient.post().uri(target.getUrl())
+                        .contentType(MediaType.APPLICATION_JSON)
                         .header("X-Tenant-Id", workspaceId)
                         .header("X-User-Id", user.getId())
                         .header("X-Session-Id", sessionId != null ? sessionId : "");
