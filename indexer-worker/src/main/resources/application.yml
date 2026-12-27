@@ -1,0 +1,15 @@
+server:
+  port: 8003
+
+spring:
+  application:
+    name: indexer-worker
+  data:
+    mongodb:
+      uri: ${MONGO_URI:mongodb://mcp_hub:changeme@localhost:27017/mcp_hub?authSource=admin}
+
+mcp-hub:
+  tenants-root: ${TENANTS_ROOT:/data/tenants}
+  fileserver-root: ${FILESERVER_ROOT:/data/fileserver}
+  master-encryption-key: ${MASTER_ENCRYPTION_KEY:}
+  sync-interval-ms: ${SYNC_INTERVAL_MS:900000}

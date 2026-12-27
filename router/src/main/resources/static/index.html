@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCP Hub — Multi-Role Gateway</title>
+  <style>
+    :root { --bg:#0f172a; --card:#1e293b; --muted:#94a3b8; --text:#f8fafc; --accent:#38bdf8; --danger:#ef4444; --ok:#22c55e; --border:#334155; }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 24px; }
+    .container { max-width: 1120px; margin: 0 auto; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 18px; margin-bottom: 18px; }
+    h1, h2, h3, h4 { margin-top: 0; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: end; }
+    input, select { background: #0f172a; color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+    button { background: var(--accent); color: #0f172a; border: 0; border-radius: 6px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
+    button.danger { background: var(--danger); color: #fff; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--border); }
+    pre { background: #020617; padding: 12px; border-radius: 6px; overflow-x: auto; font-size: 13px; color: #bae6fd; }
+    .hidden { display: none; }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .tab { background: var(--card); color: var(--muted); border: 1px solid var(--border); }
+    .tab.active { background: var(--accent); color: #0f172a; }
+    .badge { padding: 2px 8px; border-radius: 999px; font-size: 12px; background: #334155; }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>MCP Hub — Gateway & Control Plane</h1>
+
+  <div id="loginBox" class="card">
+    <h2>Giriş</h2>
+    <div class="row">
+      <input id="loginUser" placeholder="Kullanıcı adı" value="admin" />
+      <input id="loginPass" type="password" placeholder="Şifre" />
+      <button onclick="login()">Giriş Yap</button>
+    </div>
+    <p id="loginErr" style="color:var(--danger)"></p>
+  </div>
+
+  <div id="appBox" class="hidden">
+    <div class="row" style="justify-content: space-between; margin-bottom: 14px;">
+      <div>Kullanıcı: <strong id="meName"></strong> <span class="badge" id="meRole"></span> <span class="badge" id="meWs"></span></div>
+      <button class="danger" onclick="logout()">Çıkış</button>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" onclick="showTab('tokens', this)">MCP API Key</button>
+      <button class="tab" onclick="showTab('connections', this)">Git & Nexus Bağlantıları</button>
+      <button class="tab" onclick="showTab('sources', this)">Repolar & Dokümanlar</button>
+      <button class="tab" onclick="showTab('llm', this)">LLM Env</button>
+      <button class="tab" onclick="showTab('audit', this)">Audit</button>
+      <button class="tab adminOnly" onclick="showTab('adminUsers', this)">[Admin] Kullanıcılar</button>
+      <button class="tab adminOnly" onclick="showTab('adminBackends', this)">[Admin] MCP Backends</button>
+    </div>
+
+    <!-- USER: MCP API KEYS -->
+    <div id="tab-tokens" class="card">
+      <h3>Kişisel MCP API Key Üret</h3>
+      <div class="row">
+        <input id="tokName" placeholder="Key adı (ör. laptop-ide)" />
+        <input id="tokProfile" value="backend-dev" placeholder="Profil" />
+        <button onclick="createToken()">API Key Üret</button>
+      </div>
+      <div id="newTokenBox" class="hidden" style="margin-top:12px;">
+        <strong>Hazır MCP Bağlantı Ayarı (API Key yalnızca 1 kez gösterilir):</strong>
+        <pre id="newTokenCmd"></pre>
+      </div>
+      <table style="margin-top:14px;">
+        <thead><tr><th>Ad</th><th>Prefix</th><th>Profil</th><th>Durum</th><th></th></tr></thead>
+        <tbody id="tokensBody"></tbody>
+      </table>
+    </div>
+
+    <!-- USER: GIT & NEXUS/JFROG CONNECTIONS -->
+    <div id="tab-connections" class="card hidden">
+      <h3>Git Bağlantısı Ekle (Bitbucket / GitLab / GitHub)</h3>
+      <div class="row" style="margin-bottom:14px;">
+        <input id="gcId" value="git-default" placeholder="Bağlantı ID" />
+        <select id="gcProvider"><option value="bitbucket">Bitbucket</option><option value="github">GitHub</option><option value="gitlab">GitLab</option></select>
+        <input id="gcUrl" placeholder="Base URL (https://git.ic-ag)" />
+        <input id="gcUser" placeholder="Kullanıcı adı" />
+        <input id="gcSecret" type="password" placeholder="PAT / Şifre" />
+        <button onclick="saveGitConn()">Git Kaydet</button>
+      </div>
+      <h3>Nexus / JFrog Bağlantısı Ekle</h3>
+      <div class="row">
+        <input id="rcId" value="nexus-default" placeholder="Registry ID" />
+        <select id="rcProvider"><option value="nexus">Nexus</option><option value="jfrog">JFrog</option></select>
+        <select id="rcType"><option value="maven">Maven</option><option value="npm">NPM</option></select>
+        <input id="rcUrl" placeholder="Repository URL" />
+        <input id="rcUser" placeholder="Kullanıcı adı" />
+        <input id="rcSecret" type="password" placeholder="Token / Şifre" />
+        <input id="rcGroups" placeholder="Group prefix (virgülle, com.sirket)" />
+        <button onclick="saveRegConn()">Registry Kaydet</button>
+      </div>
+      <pre id="connListPre" style="margin-top:14px;"></pre>
+    </div>
+
+    <!-- USER: REPO FILTER + BRANCH + DOC UPLOAD -->
+    <div id="tab-sources" class="card hidden">
+      <h3>Git Repolarını Filtrele, Branch Seç ve İndeksle</h3>
+      <div class="row">
+        <input id="discConnId" value="git-default" placeholder="Git Bağlantı ID" />
+        <input id="discOrg" placeholder="Org / Proje (opsiyonel)" />
+        <input id="discPrefix" placeholder="Prefix filtresi (ör. x)" />
+        <button onclick="discoverRepos()">Repoları Listele</button>
+        <button onclick="triggerSync()">Şimdi Sync Et</button>
+      </div>
+      <div id="repoListBox" style="margin-top:10px;"></div>
+      <button id="saveReposBtn" class="hidden" style="margin-top:8px;" onclick="saveSelectedRepos()">Seçili Repoları Kaydet</button>
+
+      <hr style="border-color:var(--border); margin:18px 0;" />
+      <h3>Doküman Yükle (PDF / Word / MD)</h3>
+      <div class="row">
+        <input id="docTag" placeholder="Tech Tag (opsiyonel: spring-boot:4.0)" />
+        <input id="docFile" type="file" accept=".pdf,.docx,.md,.markdown,.txt" />
+        <button onclick="uploadDoc()">Yükle & İndeksle</button>
+      </div>
+      <p id="uploadMsg" style="color:var(--ok)"></p>
+    </div>
+
+    <!-- USER: LLM ENV -->
+    <div id="tab-llm" class="card hidden">
+      <h3>Kişisel LLM Ortam Ayarları (Opsiyonel)</h3>
+      <div class="row">
+        <input id="llmBaseUrl" placeholder="Base URL (http://llm-gateway.ic-ag/v1)" />
+        <input id="llmModel" placeholder="Model adı" />
+        <input id="llmKey" type="password" placeholder="API Key (opsiyonel)" />
+        <button onclick="saveLlmEnv()">Kaydet</button>
+      </div>
+      <pre id="llmExportPre" style="margin-top:12px;"></pre>
+    </div>
+
+    <!-- AUDIT -->
+    <div id="tab-audit" class="card hidden">
+      <h3>Audit Kayıtları</h3>
+      <button onclick="loadAudit()" style="margin-bottom:10px;">Yenile</button>
+      <table>
+        <thead><tr><th>Zaman</th><th>Kullanıcı</th><th>Workspace</th><th>Tool</th><th>Süre (ms)</th><th>Karakter</th><th>Durum</th></tr></thead>
+        <tbody id="auditBody"></tbody>
+      </table>
+    </div>
+
+    <!-- ADMIN: USERS -->
+    <div id="tab-adminUsers" class="card hidden">
+      <h3>[Admin] Kullanıcı Yönetimi</h3>
+      <div class="row">
+        <input id="uName" placeholder="Kullanıcı adı" />
+        <input id="uPass" type="password" placeholder="Şifre" />
+        <select id="uRole"><option value="user">user</option><option value="admin">admin</option></select>
+        <input id="uWs" placeholder="Workspace ID (boşsa username)" />
+        <button onclick="createUser()">Kullanıcı Ekle</button>
+      </div>
+      <table style="margin-top:14px;">
+        <thead><tr><th>Kullanıcı</th><th>Rol</th><th>Workspace</th><th>Aktif</th><th></th></tr></thead>
+        <tbody id="usersBody"></tbody>
+      </table>
+    </div>
+
+    <!-- ADMIN: BACKENDS & PROFILES -->
+    <div id="tab-adminBackends" class="card hidden">
+      <h3>[Admin] MCP Backend Yönetimi</h3>
+      <div class="row">
+        <input id="bkName" placeholder="ad (ör. mcp-jira)" />
+        <input id="bkUrl" placeholder="URL (http://mcp-jira:8004/mcp)" style="min-width:260px;" />
+        <input id="bkToken" type="password" placeholder="Bearer Token (opsiyonel)" />
+        <input id="bkTools" placeholder="exposed_tools (virgülle)" style="min-width:220px;" />
+        <button onclick="saveBackend()">Backend Kaydet</button>
+      </div>
+      <table style="margin-top:14px;">
+        <thead><tr><th>Ad</th><th>URL</th><th>Durum</th><th>Exposed Tools</th><th></th></tr></thead>
+        <tbody id="backendsBody"></tbody>
+      </table>
+      <pre id="discoverPre" class="hidden" style="margin-top:12px;"></pre>
+    </div>
+  </div>
+</div>
+
+<script>
+let jwt = localStorage.getItem('mcp_hub_jwt') || '';
+let me = null;
+let discoveredRepos = [];
+
+async function api(path, opts = {}) {
+  const headers = { ...(opts.headers || {}) };
+  if (!(opts.body instanceof FormData)) headers['Content-Type'] = 'application/json';
+  if (jwt) headers['Authorization'] = 'Bearer ' + jwt;
+  const r = await fetch(path, { ...opts, headers });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+async function login() {
+  try {
+    const res = await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ username: loginUser.value, password: loginPass.value }) });
+    jwt = res.access_token;
+    localStorage.setItem('mcp_hub_jwt', jwt);
+    await initApp();
+  } catch (e) { loginErr.textContent = e.message; }
+}
+
+function logout() { localStorage.removeItem('mcp_hub_jwt'); jwt = ''; location.reload(); }
+
+function showTab(name, btn) {
+  document.querySelectorAll('[id^="tab-"]').forEach(el => el.classList.add('hidden'));
+  document.getElementById('tab-' + name).classList.remove('hidden');
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+async function initApp() {
+  if (!jwt) return;
+  try {
+    me = await api('/api/auth/me');
+    loginBox.classList.add('hidden');
+    appBox.classList.remove('hidden');
+    meName.textContent = me.username;
+    meRole.textContent = me.role;
+    meWs.textContent = 'ws: ' + me.workspace_id;
+    if (me.role !== 'admin') document.querySelectorAll('.adminOnly').forEach(e => e.classList.add('hidden'));
+    await Promise.all([
+      loadTokens(), loadConnections(), loadLlmSetup(), loadAudit(),
+      me.role === 'admin' ? Promise.all([loadUsers(), loadBackends()]) : Promise.resolve()
+    ]);
+  } catch { logout(); }
+}
+
+async function loadTokens() {
+  const rows = await api('/api/me/tokens');
+  tokensBody.innerHTML = rows.map(t => `
+    <tr>
+      <td>${t.name}</td><td><code>${t.token_prefix}...</code></td><td>${t.profile_name}</td>
+      <td>${t.revoked_at ? 'İptal' : 'Aktif'}</td>
+      <td>${t.revoked_at ? '' : `<button class="danger" onclick="revokeToken('${t.id}')">Revoke</button>`}</td>
+    </tr>`).join('');
+}
+
+async function createToken() {
+  const res = await api('/api/me/tokens', { method: 'POST', body: JSON.stringify({ name: tokName.value, profileName: tokProfile.value }) });
+  newTokenBox.classList.remove('hidden');
+  newTokenCmd.textContent = JSON.stringify(res.mcp_config, null, 2);
+  await loadTokens();
+}
+
+async function revokeToken(id) { await api(`/api/me/tokens/${id}/revoke`, { method: 'POST' }); await loadTokens(); }
+
+async function loadConnections() {
+  const res = await api('/api/me/connections');
+  connListPre.textContent = JSON.stringify(res, null, 2);
+}
+
+async function saveGitConn() {
+  await api('/api/me/connections/git', {
+    method: 'POST',
+    body: JSON.stringify({ id: gcId.value, provider: gcProvider.value, baseUrl: gcUrl.value, username: gcUser.value, secret: gcSecret.value })
+  });
+  gcSecret.value = '';
+  await loadConnections();
+}
+
+async function saveRegConn() {
+  const groups = rcGroups.value.split(',').map(s => s.trim()).filter(Boolean);
+  await api('/api/me/connections/registry', {
+    method: 'POST',
+    body: JSON.stringify({ id: rcId.value, provider: rcProvider.value, type: rcType.value, url: rcUrl.value, username: rcUser.value, secret: rcSecret.value, includeGroups: groups })
+  });
+  rcSecret.value = '';
+  await loadConnections();
+}
+
+async function discoverRepos() {
+  discoveredRepos = await api('/api/me/git/discover', {
+    method: 'POST',
+    body: JSON.stringify({ connectionId: discConnId.value, orgOrProject: discOrg.value || null, prefixFilter: discPrefix.value || '' })
+  });
+  repoListBox.innerHTML = discoveredRepos.map((r, i) => `
+    <div style="margin:4px 0;">
+      <label><input type="checkbox" class="repoChk" value="${i}" /> ${r.repo_name}</label>
+      <input id="branch-${i}" value="${r.default_branch || 'main'}" style="width:120px; margin-left:8px;" />
+    </div>`).join('');
+  if (discoveredRepos.length) saveReposBtn.classList.remove('hidden');
+}
+
+async function saveSelectedRepos() {
+  const selected = [...document.querySelectorAll('.repoChk:checked')].map(c => {
+    const i = Number(c.value);
+    const r = discoveredRepos[i];
+    return { connectionId: discConnId.value, repoName: r.repo_name, cloneUrl: r.clone_url, indexedBranch: document.getElementById('branch-' + i).value || 'main', enabled: true };
+  });
+  await api('/api/me/git/repos', { method: 'PUT', body: JSON.stringify(selected) });
+  alert(`${selected.length} repo kaydedildi.`);
+}
+
+async function triggerSync() {
+  const res = await api('/api/me/sync', { method: 'POST' });
+  alert('Sync tamamlandı: ' + JSON.stringify(res));
+}
+
+async function uploadDoc() {
+  const f = docFile.files[0];
+  if (!f) return;
+  const fd = new FormData();
+  fd.append('file', f);
+  fd.append('techTag', docTag.value || '');
+  const res = await api('/api/me/docs/upload', { method: 'POST', body: fd });
+  uploadMsg.textContent = `Kaydedildi: ${res.path} (İndekslendi: ${res.indexed})`;
+}
+
+async function loadLlmSetup() {
+  const res = await api('/api/auth/me/env-setup');
+  llmBaseUrl.value = (me.llm_env && me.llm_env.base_url) || '';
+  llmModel.value = (me.llm_env && me.llm_env.model) || '';
+  llmExportPre.textContent = res.shell_snippet || '# Henüz LLM env tanımlanmadı';
+}
+
+async function saveLlmEnv() {
+  await api('/api/me/llm-env', { method: 'PUT', body: JSON.stringify({ baseUrl: llmBaseUrl.value || null, model: llmModel.value || null, apiKey: llmKey.value || null }) });
+  llmKey.value = '';
+  me = await api('/api/auth/me');
+  await loadLlmSetup();
+}
+
+async function loadAudit() {
+  const path = me.role === 'admin' ? '/api/admin/audit?limit=30' : '/api/me/audit?limit=30';
+  const rows = await api(path);
+  auditBody.innerHTML = rows.map(a => `
+    <tr>
+      <td>${new Date(a.createdAt).toLocaleString()}</td><td>${a.username || '-'}</td><td>${a.workspaceId || '-'}</td>
+      <td><code>${a.toolName}</code></td><td>${a.durationMs}</td><td>${a.responseChars}</td><td>${a.status}</td>
+    </tr>`).join('');
+}
+
+async function loadUsers() {
+  const rows = await api('/api/admin/users');
+  usersBody.innerHTML = rows.map(u => `
+    <tr>
+      <td>${u.username}</td><td>${u.role}</td><td>${u.workspace_id}</td><td>${u.active ? 'Evet' : 'Hayır'}</td>
+      <td>${u.active && u.username !== me.username ? `<button class="danger" onclick="delUser('${u.username}')">Pasifleştir</button>` : ''}</td>
+    </tr>`).join('');
+}
+
+async function createUser() {
+  await api('/api/admin/users', { method: 'POST', body: JSON.stringify({ username: uName.value, password: uPass.value, role: uRole.value, workspaceId: uWs.value || null }) });
+  await loadUsers();
+}
+
+async function delUser(name) { await api(`/api/admin/users/${name}`, { method: 'DELETE' }); await loadUsers(); }
+
+async function loadBackends() {
+  const rows = await api('/api/admin/backends');
+  backendsBody.innerHTML = rows.map(b => `
+    <tr>
+      <td><strong>${b.name}</strong></td><td><code>${b.url}</code></td><td>${b.enabled ? 'Aktif' : 'Pasif'}</td>
+      <td><code>${(b.exposed_tools || []).join(', ') || '*'}</code></td>
+      <td><button onclick="discoverBackend('${b.name}')">Keşfet</button> <button class="danger" onclick="deleteBackend('${b.name}')">Sil</button></td>
+    </tr>`).join('');
+}
+
+async function saveBackend() {
+  const tools = bkTools.value.split(',').map(s => s.trim()).filter(Boolean);
+  await api('/api/admin/backends', { method: 'POST', body: JSON.stringify({ name: bkName.value, url: bkUrl.value, bearerToken: bkToken.value || null, exposedTools: tools, enabled: true }) });
+  await loadBackends();
+}
+
+async function discoverBackend(name) {
+  const res = await api(`/api/admin/backends/${name}/discover`, { method: 'POST' });
+  discoverPre.classList.remove('hidden');
+  discoverPre.textContent = JSON.stringify(res.tools.map(t => t.name), null, 2);
+}
+
+async function deleteBackend(name) { await api(`/api/admin/backends/${name}`, { method: 'DELETE' }); await loadBackends(); }
+
+initApp();
+</script>
+</body>
+</html>

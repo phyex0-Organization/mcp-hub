@@ -1,0 +1,25 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: mcp-router
+  data:
+    mongodb:
+      uri: ${MONGO_URI:mongodb://mcp_hub:changeme@localhost:27017/mcp_hub?authSource=admin}
+      auto-index-creation: true
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 50MB
+
+mcp-hub:
+  bootstrap-config: ${BOOTSTRAP_CONFIG:/app/config/bootstrap.yaml}
+  bootstrap-admin-user: ${BOOTSTRAP_ADMIN_USER:admin}
+  bootstrap-admin-password: ${BOOTSTRAP_ADMIN_PASSWORD:admin123}
+  master-encryption-key: ${MASTER_ENCRYPTION_KEY:}
+  jwt-secret: ${JWT_SECRET:dev-jwt-secret-change-me-at-least-32-bytes-long}
+  jwt-expire-hours: 24
+  mcp-public-url: ${MCP_PUBLIC_URL:http://localhost:8080/mcp}
+  fileserver-root: ${FILESERVER_ROOT:/data/fileserver}
+  indexer-worker-url: ${INDEXER_WORKER_URL:http://indexer-worker:8003}
