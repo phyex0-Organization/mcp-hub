@@ -56,17 +56,19 @@ Bu doküman, internet bağlantısı olmadan (offline) veya hibrit ortamlarda ça
   - `/data/tenants/<team_id>/docs/docs.db` üzerinden **Aşamalı Keşif (Progressive Disclosure)**
   - `search_docs` (sadece başlık + snippet), `get_doc_section` (sadece seçilen bölüm), `search_tech_docs` (versiyon etiketli)
 
-### 2.4. `indexer-worker` (Offline Ingestion & Sync)
-- **Base Image:** `eclipse-temurin:21-jdk` + Python 3.12 + Node.js 20 LTS
-- **CLI & Sistem Araçları (Image içinde gömülü):**
-  - `git` (Bitbucket / GitLab / GitHub)
-  - `maven` (`mvn`), `gradle` (Nexus / JFrog `settings.xml` ile)
-  - `npm` (`--ignore-scripts` ile `.tgz` çekme)
-  - **Vineflower** (`/opt/tools/vineflower.jar`) veya **CFR** (`/opt/tools/cfr.jar`) — `-sources.jar` olmayan binary JAR'lar için offline stub/decompile
-- **Doküman Dönüştürme (ETL) Paketleri:**
-  - **Hafif (Varsayılan, 0 ML modeli):** `markitdown`, `pymupdf` (`fitz`), `python-docx`
-  - **Gelişmiş (Karmaşık tablo/PDF gerekirse):** `docling` (modeller build aşamasında image'a gömülü + `HF_HUB_OFFLINE=1`)
-- **Zamanlama:** `apscheduler` (periyodik Git/Nexus/File Server sync) + iç HTTP tetikleyici (Admin UI "Şimdi İndeksle" ve Git webhook'ları için)
+### 2.4. `indexer-worker` (Spring Boot 4.x.x — All-in-One Offline Ingestion & Sync)
+- **Base Image:** `eclipse-temurin:21-jre-jammy` (build: `maven:3.9-eclipse-temurin-21`)
+- **Maven (`pom.xml`) Dependency Ağacı (Harici CLI gerektirmez):**
+  - **Git (JGit):** `org.eclipse.jgit:org.eclipse.jgit` (`lsRemote`, `clone`, `fetch`, `pull`, commit SHA takibi)
+  - **Git Sağlayıcı Keşfi:** Spring `RestClient` (Bitbucket / GitLab / GitHub REST API)
+  - **Nexus / JFrog Resolver:** `org.apache.maven.resolver` (Eclipse Aether — `.jar` ve `-sources.jar` indirme)
+  - **JAR & Kod Analizi:** `io.github.classgraph:classgraph` + `com.github.javaparser:javaparser-core` (JVM içi imza & AST analizi)
+  - **Doküman ETL (PDF/Word/MD):** `org.apache.pdfbox:pdfbox` + `org.apache.poi:poi-ooxml` (0 ML modeli, saf Java)
+  - **Veritabanı & Zamanlama:** `spring-boot-starter-data-mongodb` + Spring `@Scheduled` (ve GW'den gelen HTTP tetiklemeleri)
+- **Çıktılar:**
+  - Dokümanlar → temiz `.md` + SQLite FTS5 (`docs.db`)
+  - `.md` içindeki sınıf/endpoint/tablo referansları → `graph.json` içinde `DOCUMENTED_IN` / `MENTIONS` bağları
+  - Kod + JAR/NPM → **Graphify** (`graph.json`) + `libs_index.json` (`USES_LIB_SYMBOL` çapraz bağları)
 
 ---
 

@@ -35,8 +35,17 @@
     ]
   },
   "sources": {
-    "git_filters": [
-      { "connection_id": "bitbucket-work", "prefix": "odeme-", "selected_repos": ["odeme-api", "odeme-worker"] }
+    "git_repos": [
+      {
+        "connection_id": "bitbucket-work",
+        "repo_name": "odeme-api",
+        "clone_url": "https://git.ic-ag/scm/odeme/odeme-api.git",
+        "available_branches": ["main", "develop"],
+        "indexed_branch": "main",
+        "enabled": true,
+        "last_indexed_commit": "a1b2c3d4",
+        "last_indexed_at": "ISODate"
+      }
     ],
     "doc_dirs": ["/mnt/fileserver/mcp-hub/halit/documents"],
     "tech_docs": [{ "tag": "spring-boot:4.0", "path": "/mnt/tech-docs/spring-boot-4" }]

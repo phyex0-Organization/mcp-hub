@@ -49,10 +49,10 @@ flowchart TB
 ### 3.2. Normal Kullanıcı (`user`) Rolü
 - **Kişisel Bağlantı Kimlik Bilgileri (Credentials):** Kullanıcı kendi hesabı altında Git (Bitbucket / GitLab / GitHub) ve Paket Yöneticisi (Nexus / JFrog) için **URL, kullanıcı adı ve token/şifre** tanımlayabilir (MongoDB'de şifreli tutulur).
 - **MCP API Key Üretimi:** Kullanıcı kendi hesabına bağlı MCP erişimi için kişisel API Key (Bearer token) üretebilir, hazır `mcpServers` JSON ayarını kopyalayabilir ve istediğinde iptal (`revoke`) edebilir.
-- **Kaynak & Filtre Tanımlama (Indexer Bağlantısı):**
-  - Git sağlayıcısından gelen repoları **prefix/isim filtresiyle (örn. `x*`)** süzüp içlerinden istediklerini seçer ve Graphify indeksine ekler.
+- **Kaynak, Branch & Filtre Tanımlama (Indexer Bağlantısı):**
+  - Git sağlayıcısından gelen repoları **prefix/isim filtresiyle (örn. `x*`)** süzüp istediklerini seçer; her repo için hangi branch'in indeksleneceğini (`main`, `develop` vb.) belirler ve `last_indexed_commit` takibini görür.
   - Seçili repoların bağımlılıklarını kendi Nexus/JFrog credentials'ı ile çektirir.
-  - Dokümanları için kendi File Server dizinlerini tanımlar veya arayüzden dosya yükler (`mcp-hub/<user>/documents/`).
+  - Dokümanları için kendi File Server dizinlerini tanımlar veya arayüzden/agent'tan (`ingest_document`) dosya yükler (`mcp-hub/<user>/documents/`).
 - **LLM Env (Opsiyonel):** Kendi modeli/URL'i için ortam değişkeni şablonu saklayabilir.
 
 ---
@@ -71,11 +71,17 @@ flowchart TB
 
 ### 4.3. `mcp-docs` (Analiz, Mimari & Teknoloji Dokümanları)
 - Word (`.docx`), PDF ve `.md` dosyaları `indexer-worker` tarafından temiz Markdown'a çevrilip başlık bazlı **SQLite FTS5 / BM25** ile indekslenir.
+- **MD → Graph Bağlantısı (0 Token):** Üretilen `.md` dosyalarında geçen sınıf, FQCN, endpoint ve tablo adları `graph.json` içindeki kod düğümleriyle `DOCUMENTED_IN` / `MENTIONS` kenarıyla bağlanır.
 - **Aşamalı Keşif:** `search_docs` (başlık + snippet), `get_doc_section` (yalnızca ilgili bölüm), `search_tech_docs` (versiyon etiketli framework dokümanları).
 
-### 4.4. `indexer-worker` (Spring Boot 4.x.x — Ingestion & Sync)
-- MongoDB'den kullanıcının/ekibin şifreli Git & Nexus/JFrog credentials'larını ve seçili repo/doküman tanımlarını okur.
+### 4.4. `indexer-worker` (Spring Boot 4.x.x — Rule-Based / AI'sız Ingestion & Sync)
+- Tamamen **deterministik (rule-based)** çalışır; AI/LLM erişimi gerektirmez.
+- MongoDB'den kullanıcının şifreli Git & Nexus/JFrog credentials'larını ve seçili repo/branch/doküman tanımlarını okur; JGit `lsRemote` ile commit SHA değişmediyse taramayı atlar.
 - Git repolarını senkronize eder, `pom.xml`/`package.json` okuyup Nexus/JFrog'dan bağımlılıkları çeker, Graphify ve doküman ETL süreçlerini çalıştırarak `/data/workspaces/<scope>/` altına yazar.
+
+### 4.5. Lokal Geliştirme vs. Merkezi Graph Tutarlılığı
+- Merkezi graph her zaman seçili kararlı branch'i (`main`/`develop`) ve `indexed_commit` SHA'sını yansıtır; merge edilmemiş lokal değişiklikler merkezi graph'a karışmaz.
+- Agent, `AGENT_RULES.md` gereği aktif repodaki `git diff` / lokal değişen dosyalar için kendi yerel diskini esas alır; diğer repolar, JAR'lar ve değişmeyen modüller için merkezi MCP'yi kullanır.
 
 ---
 
