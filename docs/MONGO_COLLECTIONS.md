@@ -1,55 +1,68 @@
-# MongoDB Koleksiyon Tasarımı (Control Plane, LLM Env & Audit)
+# MongoDB 8 Koleksiyon Tasarımı (Control Plane, Credentials, API Keys & Audit)
 
-`mcp-router` veritabanı olarak **MongoDB 8** (`motor` async driver + Pydantic v2) kullanır.
+`mcp-router` ve `indexer-worker` ortak **MongoDB 8** veritabanını kullanır.
 
 ## Koleksiyonlar ve İndeksler
 
-### 1. `tenants` (Ekipler — Fiziksel İzolasyon)
-```json
-{
-  "_id": "ekip-odeme",
-  "display_name": "Ödeme Sistemleri Ekibi",
-  "isolation_mode": "physical",
-  "git_cred_enc": "<fernet_encrypted>",
-  "nexus_cred_enc": "<fernet_encrypted>",
-  "git_sources": [{ "provider": "bitbucket", "url": "...", "branch": "main" }],
-  "package_registries": [{ "type": "maven", "provider": "nexus", "url": "...", "include_groups": ["com.sirket.odeme"] }],
-  "doc_sources": [{ "type": "fileserver", "path": "/mnt/docs/ekip-odeme" }],
-  "created_at": "ISODate",
-  "updated_at": "ISODate"
-}
-```
-
-### 2. `users` (Default Admin + Geliştiriciler + LLM Env Ayarları)
+### 1. `users` (Admin + Kullanıcılar + Kişisel Credentials & Kaynaklar)
 ```json
 {
   "_id": "ObjectId",
   "username": "halit",
-  "password_hash": "<argon2_hash>",
-  "role": "admin | developer",
-  "tenant_id": "ekip-odeme",
+  "password_hash": "<argon2_or_bcrypt_hash>",
+  "role": "admin | user",
+  "workspace_id": "halit",
   "is_active": true,
+  "connections": {
+    "git": [
+      {
+        "id": "bitbucket-work",
+        "provider": "bitbucket | github | gitlab",
+        "base_url": "https://git.ic-ag",
+        "username": "halit.yesildal",
+        "secret_enc": "<encrypted_pat_or_password>"
+      }
+    ],
+    "registries": [
+      {
+        "id": "nexus-corp",
+        "provider": "nexus | jfrog",
+        "type": "maven | npm",
+        "url": "https://nexus.ic-ag/repository/maven-group/",
+        "username": "halit.yesildal",
+        "secret_enc": "<encrypted_token_or_password>"
+      }
+    ]
+  },
+  "sources": {
+    "git_filters": [
+      { "connection_id": "bitbucket-work", "prefix": "odeme-", "selected_repos": ["odeme-api", "odeme-worker"] }
+    ],
+    "doc_dirs": ["/mnt/fileserver/mcp-hub/halit/documents"],
+    "tech_docs": [{ "tag": "spring-boot:4.0", "path": "/mnt/tech-docs/spring-boot-4" }]
+  },
   "llm_env": {
     "provider": "openai-compatible",
     "base_url": "http://llm-gateway.ic-ag/v1",
     "model": "<model-adi>",
-    "api_key_enc": "<fernet_encrypted_optional>",
+    "api_key_enc": "<encrypted_optional>",
     "extra_env": {}
   },
-  "created_at": "ISODate"
+  "created_at": "ISODate",
+  "updated_at": "ISODate"
 }
 ```
 - **İndeks:** `{ "username": 1 }` (`unique: true`)
 
-### 3. `mcp_tokens` (Agent Bearer Token'ları)
+### 2. `mcp_tokens` (Kullanıcıların Ürettiği MCP API Key'ler)
 ```json
 {
   "_id": "ObjectId",
   "name": "halit-laptop-ide",
   "token_hash": "<sha256_hex>",
-  "token_prefix": "mcp_ekip_9f2a",
+  "token_prefix": "mcp_halit_9f2a",
   "user_id": "ObjectId",
-  "tenant_id": "ekip-odeme",
+  "workspace_id": "halit",
   "profile_name": "backend-dev",
   "expires_at": "ISODate | null",
   "revoked_at": "ISODate | null",
@@ -59,32 +72,32 @@
 ```
 - **İndeksler:** `{ "token_hash": 1 }` (`unique: true`), `{ "user_id": 1 }`
 
-### 4. `mcp_backends` & `tool_profiles`
-- `mcp_backends`: `{ "_id": "mcp-code", "url": "http://mcp-code:8001/mcp", "enabled": true, "exposed_tools": [...] }`
-- `tool_profiles`: `{ "_id": "backend-dev", "description": "...", "allowed_tools": [...] }`
+### 3. `mcp_backends` & `tool_profiles` (Yalnızca Admin Yönetir)
+- `mcp_backends`: `{ "_id": "mcp-code", "url": "http://mcp-code:8001/mcp", "source": "compose | ui", "enabled": true, "exposed_tools": [...], "auth_token_enc": null, "updated_at": "ISODate" }`
+- `tool_profiles`: `{ "_id": "backend-dev", "description": "...", "allowed_tools": [...], "updated_at": "ISODate" }`
 
-### 5. `mcp_sessions` (Working-Set & Dedup)
+### 4. `mcp_sessions` (Working-Set & Dedup)
 ```json
 {
   "_id": "<Mcp-Session-Id>",
   "user_id": "ObjectId",
-  "tenant_id": "ekip-odeme",
+  "workspace_id": "halit",
   "active_project": "odeme-api",
-  "working_set": { "seen_symbols": [], "seen_doc_sections": [] },
+  "working_set": { "seen_keys": [] },
   "created_at": "ISODate",
   "last_seen_at": "ISODate"
 }
 ```
-- **TTL İndeksi (opsiyonel):** `{ "last_seen_at": 1 }` (`expireAfterSeconds: 86400`)
+- **TTL İndeksi:** `{ "last_seen_at": 1 }` (`expireAfterSeconds: 86400`)
 
-### 6. `audit_logs` (Merkezi Denetim Kayıtları)
+### 5. `audit_logs` (Merkezi Denetim Kayıtları)
 ```json
 {
   "_id": "ObjectId",
   "session_id": "<Mcp-Session-Id>",
   "user_id": "ObjectId",
   "username": "halit",
-  "tenant_id": "ekip-odeme",
+  "workspace_id": "halit",
   "backend_name": "mcp-code",
   "tool_name": "get_symbol_api",
   "arguments": { "fqcn": "com.sirket.auth.TokenValidator" },
@@ -95,7 +108,21 @@
   "created_at": "ISODate"
 }
 ```
-- **İndeksler:** `{ "tenant_id": 1, "created_at": -1 }`, `{ "session_id": 1, "created_at": 1 }`
+- **İndeksler:** `{ "workspace_id": 1, "created_at": -1 }`, `{ "session_id": 1, "created_at": 1 }`
 
-### 7. `sync_jobs` (İndeksleme Geçmişi)
-- `{ "_id": "ObjectId", "tenant_id": "...", "source_type": "git|maven|npm|docs", "source_ref": "...", "status": "...", "last_hash": "...", "started_at": "ISODate", "finished_at": "ISODate" }`
+### 6. `sync_jobs` (GW ↔ Indexer Ortak İş Kuyruğu ve Geçmişi)
+```json
+{
+  "_id": "ObjectId",
+  "user_id": "ObjectId",
+  "workspace_id": "halit",
+  "source_type": "git | maven | npm | docs | all",
+  "source_ref": "odeme-api",
+  "status": "queued | running | success | failed",
+  "last_hash": "...",
+  "message": "...",
+  "started_at": "ISODate",
+  "finished_at": "ISODate"
+}
+```
+- **İndeks:** `{ "workspace_id": 1, "started_at": -1 }`
